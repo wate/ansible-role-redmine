@@ -714,7 +714,6 @@ namespace :redmine do
     desc 'プラグインの登録データをインポートします'
     task :plugin => :environment do
       %w[
-        message_customize
         view_customize
         issue_template
         note_template
@@ -723,22 +722,6 @@ namespace :redmine do
       end
     end
     namespace :plugin do
-      desc 'メッセージカスタマイズのデータをインポートします'
-      task :message_customize => :environment do
-        if Redmine::Plugin.installed? :redmine_message_customize
-          import_with_data_file('message_customize.yml', 'redmine_message_customize setting') do |message_customize_setting|
-            lang = ENV['REDMINE_LANG'] || 'ja'
-            setting = {}
-            setting[lang] = message_customize_setting
-            plugin_setting = CustomMessageSetting.find_or_default
-            if plugin_setting.update_with_custom_messages_yaml(setting.to_yaml)
-              puts setting
-            else
-              raise "message customize import error"
-            end
-          end
-        end
-      end
       desc 'view_customizeのデータをインポートします'
       task :view_customize => :environment do
         if Redmine::Plugin.installed? :view_customize

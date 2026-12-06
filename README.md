@@ -145,10 +145,6 @@ Redmineの設定
 
 「添付ファイル」の設定
 
-#### `redmine_message_customize`
-
-「message customizeプラグイン」の設定
-
 #### `redmine_view_customize`
 
 「view customizeプラグイン」に登録するデータ
@@ -189,19 +185,17 @@ sidekiqサービスの依存関係
 
 #### `redmine_customize_base_dir`
 
-カスタマイズ設定用ベースディレクトリ
-
-#### `redmine_customize_message_dir`
-
-メッセージのカスタマイズ設定格納用ディレクトリ
+カスタマイズ用のディレクトリ  
+Redmineのルートの下に作り、Redmine本体とプラグインを変えずに本体の設定を上書きします  
+config/additional_environment.rbが、下の5つのフォルダーを読み込みます  
+views/(ビューの差し替え)、locales/(言語ファイル)、assets/(CSS・JS)、hooks/(フック)、tasks/(rakeタスク)  
+ロールが作るのは、このディレクトリと、locales/・tasks/だけです
 
 #### `redmine_customize_message`
 
-メッセージのカスタマイズ設定
-
-#### `redmine_customize_view_path_dir`
-
-ビューファイルのカスタマイズ設定格納用ディレクトリ
+メッセージのカスタマイズ設定  
+言語ごとに、カスタマイズ用ベースディレクトリのlocales/へ言語ファイルを作ります  
+Redmine本体の言語ファイルの同じキーの表記を上書きします
 
 #### `redmine_restore`
 
@@ -236,6 +230,18 @@ Redmineのバックアップデータのリストア
 #### `redmine_plugin_dir`
 
 #### `redmine_bin_dir`
+
+#### `redmine_customize_dir`
+
+#### `redmine_customize_views_dir`
+
+#### `redmine_customize_locales_dir`
+
+#### `redmine_customize_assets_dir`
+
+#### `redmine_customize_hooks_dir`
+
+#### `redmine_customize_tasks_dir`
 
 Example Playbook
 --------------

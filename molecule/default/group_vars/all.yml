@@ -1547,3 +1547,9 @@ logrotate_settings:
     delaycompress: true
     notifempty: true
     copytruncate: true
+
+## カスタマイズ用のディレクトリの言語ファイル
+## verify.ymlで、ログイン画面にこの表記が出ることを確かめる
+redmine_customize_message:
+  ja:
+    field_login: カスタマイズしたログインID

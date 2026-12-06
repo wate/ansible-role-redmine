@@ -6,10 +6,16 @@
     RAILS_ENV: "{{ redmine_mode }}"
     REDMINE_LANG: "{{ redmine_lang }}"
   block:
+    ## config/additional_environment.rbが、カスタマイズ用のディレクトリのtasks/から読み込む
+    - name: Create customize tasks directory
+      ansible.builtin.file:
+        path: "{{ redmine_customize_tasks_dir }}"
+        state: directory
+        mode: "0755"
     - name: Copy redmine setting import task
       ansible.builtin.copy:
         src: import.rake
-        dest: "{{ redmine_root }}/lib/tasks/import.rake"
+        dest: "{{ redmine_customize_tasks_dir }}/import.rake"
         mode: "0644"
     - name: Create import admin setting files
       ansible.builtin.template:
@@ -282,19 +288,6 @@
             mode: "0640"
           vars:
             redmine_import_data: "{{ uploaded_attachments | default([]) }}"
-    - name: Create import message customize setting files
-      ansible.builtin.template:
-        src: import_data.yml.j2
-        dest: "{{ redmine_tmp_dir }}/message_customize.yml"
-        mode: "0640"
-      vars:
-        redmine_import_data: "{{ redmine_message_customize | default({}) }}"
-      when: >
-        (generate_secret_token_result is defined and generate_secret_token_result is changed)
-        or
-        redmine_reimport_all | default(false)
-        or
-        redmine_reimport_message_customize | default(false)
     - name: Create import view customize setting files
       ansible.builtin.template:
         src: import_data.yml.j2

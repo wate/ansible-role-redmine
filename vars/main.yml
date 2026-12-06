@@ -30,3 +30,11 @@ redmine_config_dir: "{{ redmine_root }}/config"
 redmine_theme_dir: "{{ redmine_root }}/themes"
 redmine_plugin_dir: "{{ redmine_root }}/plugins"
 redmine_bin_dir: "{{ redmine_root }}/bin"
+## カスタマイズ用のディレクトリ。名前はdefaultsのredmine_customize_base_dirで変える
+## 下のフォルダーの名前は固定で、config/additional_environment.rbがここから読み込む
+redmine_customize_dir: "{{ redmine_root }}/{{ redmine_customize_base_dir }}"
+redmine_customize_views_dir: "{{ redmine_customize_dir }}/views"
+redmine_customize_locales_dir: "{{ redmine_customize_dir }}/locales"
+redmine_customize_assets_dir: "{{ redmine_customize_dir }}/assets"
+redmine_customize_hooks_dir: "{{ redmine_customize_dir }}/hooks"
+redmine_customize_tasks_dir: "{{ redmine_customize_dir }}/tasks"

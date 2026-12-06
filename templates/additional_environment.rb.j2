@@ -1,0 +1,61 @@
+{{ ansible_managed | comment }}
+
+# ----------------------------------------------------------------
+# カスタマイズ用のディレクトリ({{ redmine_customize_dir }})
+# Redmine本体とプラグインを変えずに、本体の設定を上書きする
+# ----------------------------------------------------------------
+
+# ビューパスの登録
+# Redmine本体のビューより先に views/ を探す
+config.after_initialize do
+  ActionController::Base.prepend_view_path(
+    Pathname.new('{{ redmine_customize_views_dir }}')
+  )
+end
+
+# 言語ファイルの登録
+# locales/ の下の言語ファイルを読み込む
+config.i18n.load_path += Dir[Pathname.new('{{ redmine_customize_locales_dir }}').join('**', '*.{rb,yml}')]
+
+# アセットパスの登録
+# assets/ の下をRedmineのアセットの探索先に足す
+config.after_initialize do
+  base_dir = Pathname.new('{{ redmine_customize_assets_dir }}')
+  if base_dir.exist?
+    paths      = Pathname.new(base_dir).children.select(&:directory?)
+    asset_path = Redmine::AssetPath.new(base_dir, paths, nil)
+    Rails.application.config.assets.redmine_extension_paths << asset_path
+  end
+end
+
+# フックリスナーの登録
+# Redmine::Hookはこの時点で読み込まれていないため、requireもafter_initializeの中で行う
+# クラス名で二重登録を防ぐ
+config.after_initialize do
+  hook_listener_path = Pathname.new('{{ redmine_customize_hooks_dir }}').join('custom_hook_listener.rb')
+  if hook_listener_path.exist?
+    require hook_listener_path
+    already_registered = Redmine::Hook.hook_listeners(:view_layouts_base_html_head)
+                                      .map { |l| l.class.name }
+                                      .include?('CustomHookListener')
+    Redmine::Hook.add_listener(CustomHookListener) unless already_registered
+  end
+end
+
+# Rakeタスクの登録
+# tasks/ の下の .rake を読み込む。rakeとrailsのコマンドで動くときだけ
+if Rake.respond_to?(:application)
+  custom_tasks_path = Pathname.new('{{ redmine_customize_tasks_dir }}')
+  if custom_tasks_path.exist?
+    Dir.glob(custom_tasks_path.join('**', '*.rake')).each do |task_file|
+      load task_file
+    end
+  end
+end
+{% if redmine_additional_environment | length > 0 %}
+
+# ----------------------------------------------------------------
+# 追加の環境設定(redmine_additional_environment)
+# ----------------------------------------------------------------
+{{ redmine_additional_environment }}
+{% endif %}

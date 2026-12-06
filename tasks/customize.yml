@@ -1,15 +1,23 @@
 ---
-# - name: Import Redmine initialize task
-#   ansible.builtin.import_tasks:
-#     file: customize/initialize.yml
-#   tags: role_redmine_customize_initialize
-- name: Import Redmine customize message task
-  ansible.builtin.import_tasks:
-    file: customize/message.yml
+## 言語ファイルは、カスタマイズ用のディレクトリのlocales/へ書く。読み込みはconfig/additional_environment.rbが行う
+- name: Create customize message files
+  when: redmine_customize_message | length > 0
   tags: role_redmine_customize_message
-  when: redmine_customize_message | dict2items | length > 0
-- name: Import Redmine customize view_path task
-  ansible.builtin.import_tasks:
-    file: customize/message.yml
-  tags: role_redmine_customize_view_path
-  when: redmine_customize_view_path_dir | length > 0
+  block:
+    - name: Create customize locales directory
+      ansible.builtin.file:
+        path: "{{ redmine_customize_locales_dir }}"
+        state: directory
+        mode: "0755"
+    - name: Create/update customize message file
+      ansible.builtin.template:
+        src: customize/lang.yml.j2
+        dest: "{{ redmine_customize_locales_dir }}/{{ custom_message.lang }}.yml"
+        mode: "0644"
+      vars:
+        custom_message_setting: "{{ {custom_message.lang: custom_message.value} }}"
+      loop: "{{ redmine_customize_message | dict2items(key_name='lang') }}"
+      loop_control:
+        loop_var: custom_message
+        label: "{{ custom_message.lang }}"
+      notify: restart redmine

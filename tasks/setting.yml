@@ -50,12 +50,16 @@
         dest: "{{ redmine_root }}/config/configuration.yml"
         mode: "0644"
       notify: restart redmine
+    ## 既定では、カスタマイズルートのフォルダーを作るだけで、中身は置かない
+    - name: Create customize root directory
+      ansible.builtin.file:
+        path: "{{ redmine_customize_dir }}"
+        state: directory
+        mode: "0755"
+    ## カスタマイズルートの仕組みと、redmine_additional_environmentの値を書く
     - name: Create/update additional environment file
-      ansible.builtin.blockinfile:
-        path: "{{ redmine_root }}/config/additional_environment.rb"
-        marker: "# {mark} additional_environment ANSIBLE MANAGED BLOCK"
-        content: |
-          {{ redmine_additional_environment }}
+      ansible.builtin.template:
+        src: additional_environment.rb.j2
+        dest: "{{ redmine_root }}/config/additional_environment.rb"
         mode: "0644"
-        create: true
       notify: restart redmine
