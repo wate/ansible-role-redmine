@@ -43,10 +43,20 @@
       ansible.builtin.import_tasks:
         file: setting.yml
       tags: role_redmine_setting
+    ## 上げられるgemか、入っていないgemがあれば0以外で終わる。--strictがないと、版を固定したgemも数える
+    - name: Check outdated gem packages
+      ansible.builtin.command:
+        cmd: bundle outdated --strict
+        chdir: "{{ redmine_root }}"
+      register: bundle_outdated_result
+      changed_when: false
+      failed_when: false
     - name: Install/update gem packages
       ansible.builtin.command:
         cmd: bundle update
         chdir: "{{ redmine_root }}"
+      changed_when: true
+      when: bundle_outdated_result.rc != 0
     - name: Create secret token
       ansible.builtin.command:
         cmd: bundle exec rake generate_secret_token
