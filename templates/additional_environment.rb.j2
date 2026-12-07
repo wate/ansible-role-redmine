@@ -17,15 +17,57 @@ end
 # locales/ の下の言語ファイルを読み込む
 config.i18n.load_path += Dir[Pathname.new('{{ redmine_customize_locales_dir }}').join('**', '*.{rb,yml}')]
 
-# アセットパスの登録
-# assets/ の下をRedmineのアセットの探索先に足す
+# アセットの自動読み込み
+# assets/ の javascripts/ と stylesheets/ から、表示中の画面に合う名前のファイルを <head> に読み込む
+# 名前の決まり(.js・.css)
+#   all                         全ページ
+#   input                       全画面の新規作成・編集(new・edit)
+#   {コントローラー}/all         その機能の全画面
+#   {コントローラー}/input       その機能の新規作成・編集
+#   {コントローラー}/{アクション} その画面だけ
+# ファイルは public/{{ redmine_customize_base_dir }} のシンボリックリンク(assets/ を指す)から配る
+# アセットのコンパイルを通らないため、置く・消す・書き換えるのにRedmineの再起動は要らない
+# URLに更新日時をクエリで付け、書き換えたファイルをブラウザに読み直させる
+# リスナーはRedmine::Hook::ViewListenerを継承した時点で自動で登録される
 config.after_initialize do
-  base_dir = Pathname.new('{{ redmine_customize_assets_dir }}')
-  if base_dir.exist?
-    paths      = Pathname.new(base_dir).children.select(&:directory?)
-    asset_path = Redmine::AssetPath.new(base_dir, paths, nil)
-    Rails.application.config.assets.redmine_extension_paths << asset_path
+  assets_dir = Pathname.new('{{ redmine_customize_assets_dir }}')
+  assets_url = '/{{ redmine_customize_base_dir }}'
+  listener = Class.new(Redmine::Hook::ViewListener) do
+    define_method(:view_layouts_base_html_head) do |context = {}|
+      controller = context[:controller]
+      return '' unless controller
+
+      controller_name = controller.controller_name
+      action_name = controller.action_name
+      input_action = %w[new edit].include?(action_name)
+      names = [
+        'all',
+        ('input' if input_action),
+        "#{controller_name}/all",
+        ("#{controller_name}/input" if input_action),
+        "#{controller_name}/#{action_name}"
+      ].compact
+
+      # 1つのファイルで失敗しても、ほかのファイルのタグは出す
+      tags = []
+      names.each do |name|
+        begin
+          js_file = assets_dir.join('javascripts', "#{name}.js")
+          css_file = assets_dir.join('stylesheets', "#{name}.css")
+          if js_file.file?
+            tags << javascript_include_tag("#{assets_url}/javascripts/#{name}.js?#{js_file.mtime.to_i}")
+          end
+          if css_file.file?
+            tags << stylesheet_link_tag("#{assets_url}/stylesheets/#{name}.css?#{css_file.mtime.to_i}")
+          end
+        rescue StandardError => e
+          Rails.logger.warn("Customize assets hook failed for #{name}: #{e.message}")
+        end
+      end
+      tags.join.html_safe
+    end
   end
+  Object.const_set(:RedmineCustomizeAssetsHookListener, listener)
 end
 
 # フックリスナーの登録

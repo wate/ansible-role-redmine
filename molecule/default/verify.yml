@@ -300,6 +300,77 @@
         that: login_page_result.content is search("カスタマイズしたログインID")
         fail_msg: "Customized message is not shown on login page"
         success_msg: "Customized message is shown on login page"
+    ## アセットの自動読み込みのテスト(converge.ymlで置いたファイル)
+    - name: Assert customize assets on login page
+      ansible.builtin.assert:
+        that:
+          - login_page_result.content is search('<link[^>]+href="/custom/stylesheets/all\\.css\\?[0-9]+"')
+          - login_page_result.content is search('<script[^>]+src="/custom/javascripts/account/login\\.js\\?[0-9]+"')
+        fail_msg: "Customize assets are not loaded on login page"
+        success_msg: "Customize assets are loaded on login page"
+    ## ログイン必須のため、ログインせずに開ける別の画面で、画面ごとに選ばれることを確かめる
+    - name: Check lost password page
+      ansible.builtin.uri:
+        url: http://localhost:3000/account/lost_password
+        follow_redirects: none
+        status_code: 200
+        return_content: true
+      register: lost_password_page_result
+    - name: Assert customize assets on lost password page
+      ansible.builtin.assert:
+        that:
+          - lost_password_page_result.content is search('<link[^>]+href="/custom/stylesheets/all\\.css\\?[0-9]+"')
+          - lost_password_page_result.content is not search('/custom/javascripts/account/login')
+        fail_msg: "Customize assets are not selected by page on lost password page"
+        success_msg: "Only page-matched customize assets are loaded on lost password page"
+    - name: Check customize asset file is served through public link
+      ansible.builtin.uri:
+        url: http://localhost:3000/custom/stylesheets/all.css
+        return_content: true
+      register: customize_asset_file_result
+    - name: Assert customize asset file content
+      ansible.builtin.assert:
+        that: customize_asset_file_result.content is search("molecule. all pages")
+        fail_msg: "Customize asset file is not served"
+        success_msg: "Customize asset file is served"
+    ## 再起動せずに、置いたファイルが読み込まれ、消すと読み込まれなくなることのテスト
+    - name: Test customize assets without restart
+      block:
+        - name: Get Redmine process id before adding file
+          ansible.builtin.systemd_service:
+            name: redmine
+          register: redmine_pid_before
+        - name: Add customize asset file for lost password page
+          ansible.builtin.copy:
+            content: "/* molecule: lost password page only */\n"
+            dest: /opt/redmine/custom/assets/stylesheets/account/lost_password.css
+            mode: "0644"
+        - name: Check lost password page after adding file
+          ansible.builtin.uri:
+            url: http://localhost:3000/account/lost_password
+            return_content: true
+          register: lost_password_added_result
+        - name: Remove customize asset file for lost password page
+          ansible.builtin.file:
+            path: /opt/redmine/custom/assets/stylesheets/account/lost_password.css
+            state: absent
+        - name: Check lost password page after removing file
+          ansible.builtin.uri:
+            url: http://localhost:3000/account/lost_password
+            return_content: true
+          register: lost_password_removed_result
+        - name: Get Redmine process id after removing file
+          ansible.builtin.systemd_service:
+            name: redmine
+          register: redmine_pid_after
+        - name: Assert customize assets follow files without restart
+          ansible.builtin.assert:
+            that:
+              - lost_password_added_result.content is search('href="/custom/stylesheets/account/lost_password\\.css\\?[0-9]+"')
+              - lost_password_removed_result.content is not search('/custom/stylesheets/account/lost_password')
+              - redmine_pid_before.status.MainPID == redmine_pid_after.status.MainPID
+            fail_msg: "Customize assets do not follow files without restart"
+            success_msg: "Customize assets follow files without restart"
     ## import.rake Minitest テスト（production環境 + YAML参照）
     - name: Test import.rake with Minitest
       block:

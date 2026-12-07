@@ -216,7 +216,18 @@ sidekiqサービスの依存関係
 Redmineのルートの下に作り、Redmine本体とプラグインを変えずに本体の設定を上書きします  
 config/additional_environment.rbが、下の5つのフォルダーを読み込みます  
 views/(ビューの差し替え)、locales/(言語ファイル)、assets/(CSS・JS)、hooks/(フック)、tasks/(rakeタスク)  
-ロールが作るのは、このディレクトリと、locales/・tasks/だけです
+ロールが作るのは、このディレクトリと、locales/・assets/・tasks/だけです
+
+assets/のjavascripts/とstylesheets/に、次の名前でJS・CSSを置くと、その画面で自動で読み込みます。  
+ファイルは、public/の下に作るシンボリックリンク(public/{redmine_customize_base_dirの値}、既定はpublic/custom)から配ります。  
+アセットのコンパイルを通らないため、置く・消す・書き換えるのに、Redmineの再起動は要りません。  
+URLには更新日時をクエリで付けるため、書き換えたファイルはブラウザが読み直します。
+
+- `all.js`・`all.css`: 全ページ
+- `input.js`・`input.css`: 全画面の新規作成・編集(new・edit)
+- `{コントローラー}/all.js`・`{コントローラー}/all.css`: その機能の全画面(例: `issues/all.css`)
+- `{コントローラー}/input.js`・`{コントローラー}/input.css`: その機能の新規作成・編集(例: `issues/input.js`)
+- `{コントローラー}/{アクション}.js`・`{コントローラー}/{アクション}.css`: その画面だけ(例: `issues/new.js`)
 
 #### `redmine_customize_message`
 
@@ -238,7 +249,11 @@ Redmineのバックアップデータのリストア
 
 #### `redmine_dependency_packages`
 
-#### `redmine_mysql2_dependency_packages`
+#### `redmine_db_local`
+
+#### `redmine_mariadb_dependency_packages`
+
+#### `redmine_mysql_dependency_packages`
 
 #### `redmine_postgresql_dependency_packages`
 
