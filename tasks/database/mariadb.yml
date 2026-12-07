@@ -1,0 +1,24 @@
+---
+- name: Create database
+  ansible.mariadb.mariadb_db:
+    name: "{{ redmine_db_cfg[redmine_mode]['database'] }}"
+    encoding: "{{ redmine_db_cfg[redmine_mode]['encoding'] | default('utf8mb4') }}"
+    login_unix_socket: "{{ (mariadb_unix_socket_path | default('/run/mysqld/mysqld.sock')) if redmine_db_local | bool else omit }}"
+    login_host: "{{ omit if redmine_db_local | bool else redmine_db_cfg[redmine_mode]['host'] }}"
+    login_port: "{{ omit if redmine_db_local | bool else (redmine_db_cfg[redmine_mode]['port'] | default(3306)) }}"
+    login_user: "{{ omit if redmine_db_local | bool else redmine_db_admin_user }}"
+    login_password: "{{ omit if redmine_db_local | bool else redmine_db_admin_password }}"
+  no_log: true
+- name: Create database user
+  ansible.mariadb.mariadb_user:
+    name: "{{ redmine_db_cfg[redmine_mode]['username'] }}"
+    password: "{{ redmine_db_cfg[redmine_mode]['password'] }}"
+    host: "{{ item }}"
+    priv: "{{ redmine_db_cfg[redmine_mode]['database'] }}.*:ALL"
+    login_unix_socket: "{{ (mariadb_unix_socket_path | default('/run/mysqld/mysqld.sock')) if redmine_db_local | bool else omit }}"
+    login_host: "{{ omit if redmine_db_local | bool else redmine_db_cfg[redmine_mode]['host'] }}"
+    login_port: "{{ omit if redmine_db_local | bool else (redmine_db_cfg[redmine_mode]['port'] | default(3306)) }}"
+    login_user: "{{ omit if redmine_db_local | bool else redmine_db_admin_user }}"
+    login_password: "{{ omit if redmine_db_local | bool else redmine_db_admin_password }}"
+  loop: "{{ ['localhost', '127.0.0.1'] if redmine_db_local | bool else [redmine_db_user_host] }}"
+  no_log: true

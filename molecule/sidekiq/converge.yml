@@ -19,6 +19,16 @@
     - role: redis
     - role: mariadb
   tasks:
+    - name: Restart MariaDB to listen on bind_address
+      ansible.builtin.meta: flush_handlers
+    - name: Create database admin user for remote database test
+      ansible.mariadb.mariadb_user:
+        name: "{{ redmine_db_admin_user }}"
+        password: "{{ redmine_db_admin_password }}"
+        host: "%"
+        priv: "*.*:ALL,GRANT"
+        login_unix_socket: /run/mysqld/mysqld.sock
+      no_log: true
     - name: Include role
       ansible.builtin.include_role:
         name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"

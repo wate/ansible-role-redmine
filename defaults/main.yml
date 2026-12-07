@@ -75,6 +75,25 @@ redmine_db_cfg:
     encoding: utf8mb4
 
 ## --------------------
+## データベースのサーバーの種類(mariadb・mysql・postgresql)
+## 既定はadapterから決める(mysql2はmariadb)。MySQLを使うときはmysqlを指定する
+## --------------------
+redmine_db_server_type: "{{ {'mysql2': 'mariadb', 'postgresql': 'postgresql'}.get(redmine_db_cfg[redmine_mode].adapter, '') }}"
+
+## --------------------
+## 別のサーバーのMariaDB・MySQLに、データベースと利用者を作るための管理者の資格情報
+## 指定したときだけ作る。値はAnsible Vaultなどでplaybookの側から渡す
+## 接続先はredmine_db_cfgのhostとport(なければ3306)を使う
+## --------------------
+# redmine_db_admin_user: admin
+# redmine_db_admin_password: admin_password
+
+## --------------------
+## 別のサーバーのMariaDB・MySQLに作る利用者の接続元
+## --------------------
+redmine_db_user_host: "%"
+
+## --------------------
 ## config/configuration.ymlの設定
 ## --------------------
 redmine_cfg:

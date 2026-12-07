@@ -2,10 +2,12 @@
 [Unit]
 Description=Redmine server
 After=network.target
-{% if redmine_db_cfg[redmine_mode]['host'] is defined and redmine_db_cfg[redmine_mode]['host'] in ['localhost', '127.0.0.1']  -%}
-{% if redmine_db_cfg[redmine_mode]['adapter'] in 'mysql2'%}
+{% if redmine_db_local | bool -%}
+{% if redmine_db_server_type == 'mariadb' -%}
 After=mariadb.service
-{% elif redmine_db_cfg[redmine_mode]['adapter'] == 'postgresql' -%}
+{% elif redmine_db_server_type == 'mysql' -%}
+After=mysql.service
+{% elif redmine_db_server_type == 'postgresql' -%}
 After=postgresql.service
 {% endif -%}
 {% endif %}

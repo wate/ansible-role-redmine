@@ -11,15 +11,24 @@ redmine_dependency_packages:
   - acl
   - pkg-config
 
-redmine_mysql2_dependency_packages:
+## データベースのサーバーがRedmineと同じホストにあるか(hostがなければlocalhostとみなす)
+redmine_db_local: "{{ redmine_db_cfg[redmine_mode].host | default('localhost') in ['localhost', '127.0.0.1'] }}"
+
+## データベースのクライアントと、gemのビルド・Ansibleのモジュールに要るパッケージ
+## サーバーのパッケージは入れない(mariadb・postgresqlなどのロールで入れる)
+redmine_mariadb_dependency_packages:
   - mariadb-client
-  - mariadb-server
+  - libmariadb-dev
+  - python3-pymysql
+
+redmine_mysql_dependency_packages:
+  - mariadb-client
   - libmariadb-dev
   - python3-pymysql
 
 redmine_postgresql_dependency_packages:
-  - postgresql
-  - postgresql-server-dev-all
+  - postgresql-client
+  - libpq-dev
   - python3-psycopg2
 
 redmine_user: redmine

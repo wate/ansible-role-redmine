@@ -39,7 +39,34 @@ Redmineの動作モード
 
 #### `redmine_db_cfg`
 
-Redmineのデータベース設定(config/database.yml)
+Redmineのデータベース設定(config/database.yml)  
+データベースと利用者は、次のときだけ作ります。
+
+- `host`が`localhost`か`127.0.0.1`(省略時は`localhost`)で、データベースのサーバーが同じホストにあるとき
+- 別のサーバーのMariaDB・MySQLで、`redmine_db_admin_user`を指定したとき
+
+別のサーバーのPostgreSQLは作りません。データベースと利用者はPostgreSQLの側で用意してください。  
+データベースのサーバーは、このロールでは入れません。`mariadb`・`postgresql`などのロールで入れてください。
+
+#### `redmine_db_server_type`
+
+データベースのサーバーの種類(`mariadb`・`mysql`・`postgresql`)  
+既定は`redmine_db_cfg`の`adapter`から決めます(`mysql2`は`mariadb`)。MySQLを使うときは`mysql`を指定してください。
+
+#### `redmine_db_admin_user`
+
+別のサーバーのMariaDB・MySQLに、データベースと利用者を作るための管理者のユーザー名  
+指定したときだけ作ります。接続先は`redmine_db_cfg`の`host`と`port`(省略時は3306)です。  
+値はAnsible Vaultなどで渡してください。
+
+#### `redmine_db_admin_password`
+
+`redmine_db_admin_user`のパスワード  
+値はAnsible Vaultなどで渡してください。
+
+#### `redmine_db_user_host`
+
+別のサーバーのMariaDB・MySQLに作る利用者の接続元(既定は`%`)
 
 #### `redmine_cfg`
 

@@ -4,5 +4,6 @@ collections:
   - name: community.vagrant
   ## ロール内で使用
   - name: ansible.mariadb
+  - name: ansible.mysql
   - name: community.general
   - name: community.postgresql
