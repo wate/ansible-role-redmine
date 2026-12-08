@@ -20,7 +20,8 @@ config.i18n.load_path += Dir[Pathname.new('{{ redmine_customize_locales_dir }}')
 
 # フックリスナーの登録
 # hooks/ の下の .rb を名前順に読み込む。Redmine::Hookはこの時点で読み込まれていないため、after_initializeの中で行う
-# リスナーはRedmine::Hook::Listenerを継承した時点で自動で登録される。requireは同じファイルを1回しか読まないため、二重に登録されない
+# リスナーはRedmine::Hook::Listenerを継承した時点で自動で登録される。
+# requireは同じファイルを1回しか読まないため、二重に登録されない
 config.after_initialize do
   Dir.glob(Pathname.new('{{ redmine_customize_hooks_dir }}').join('**', '*.rb')).sort.each do |hook_file|
     require hook_file
