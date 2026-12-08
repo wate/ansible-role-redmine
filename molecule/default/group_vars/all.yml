@@ -1548,8 +1548,8 @@ logrotate_settings:
     notifempty: true
     copytruncate: true
 
-## カスタマイズ用のディレクトリの言語ファイル
-## verify.ymlで、ログイン画面にこの表記が出ることを確かめる
-redmine_customize_message:
-  ja:
-    field_login: カスタマイズしたログインID
+## --------------------
+## カスタマイズ用のディレクトリ
+## 無効の側を確かめる。有効の側はcustomizeのシナリオで確かめる
+## --------------------
+redmine_customize_base_dir: false

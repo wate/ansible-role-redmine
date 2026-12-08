@@ -6,17 +6,19 @@
     RAILS_ENV: "{{ redmine_mode }}"
     REDMINE_LANG: "{{ redmine_lang }}"
   block:
-    ## config/additional_environment.rbが、カスタマイズ用のディレクトリのtasks/から読み込む
-    - name: Create customize tasks directory
-      ansible.builtin.file:
-        path: "{{ redmine_customize_tasks_dir }}"
-        state: directory
-        mode: "0755"
+    ## カスタマイズ用のディレクトリを使うならtasks/(config/additional_environment.rbが読み込む)
+    ## 使わないならRedmine本体のlib/tasks/(Redmineが読み込む)へ置く
     - name: Copy redmine setting import task
       ansible.builtin.copy:
         src: import.rake
-        dest: "{{ redmine_customize_tasks_dir }}/import.rake"
+        dest: "{{ redmine_import_rake_dir }}/import.rake"
         mode: "0644"
+    ## 無効から有効に切り替えたとき、2つのimport.rakeが両方読まれてタスクが2回動くのを防ぐ
+    - name: Remove redmine setting import task from lib/tasks
+      ansible.builtin.file:
+        path: "{{ redmine_root }}/lib/tasks/import.rake"
+        state: absent
+      when: redmine_customize_enabled | bool
     - name: Create import admin setting files
       ansible.builtin.template:
         src: import_data.yml.j2

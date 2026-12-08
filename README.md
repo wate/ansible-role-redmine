@@ -212,14 +212,19 @@ sidekiqサービスの依存関係
 
 #### `redmine_customize_base_dir`
 
-カスタマイズ用のディレクトリ  
+カスタマイズ用のディレクトリ(Redmineのルートからの名前)  
 Redmineのルートの下に作り、Redmine本体とプラグインを変えずに本体の設定を上書きします  
+既定は有効(`custom`)です。`false`か空文字を指定すると無効になり、ディレクトリを作らず、config/additional_environment.rbにも読み込みを書きません  
 config/additional_environment.rbが、下の5つのフォルダーを読み込みます  
 views/(ビューの差し替え)、locales/(言語ファイル)、assets/(CSS・JS)、hooks/(フック)、tasks/(rakeタスク)  
-ロールが作るのは、このディレクトリと、locales/・assets/・tasks/だけです
+ロールが作るのは、このディレクトリと、locales/・assets/・hooks/・tasks/です
+
+hooks/の下の.rbは、Redmineの起動時に名前順にすべて読み込みます。  
+`Redmine::Hook::ViewListener`などを継承したクラスは、Redmineが自動で登録します。`Redmine::Hook.add_listener`は呼ばないでください(二重に登録されます)。  
+ロールは、アセットを読み込むフックリスナーをhooks/customize_assets.rbに置きます。
 
 assets/のjavascripts/とstylesheets/に、次の名前でJS・CSSを置くと、その画面で自動で読み込みます。  
-ファイルは、public/の下に作るシンボリックリンク(public/{redmine_customize_base_dirの値}、既定はpublic/custom)から配ります。  
+ファイルは、public/の下に作るシンボリックリンク(public/{redmine_customize_base_dirの値})から配ります。  
 アセットのコンパイルを通らないため、置く・消す・書き換えるのに、Redmineの再起動は要りません。  
 URLには更新日時をクエリで付けるため、書き換えたファイルはブラウザが読み直します。
 
@@ -229,11 +234,15 @@ URLには更新日時をクエリで付けるため、書き換えたファイ�
 - `{コントローラー}/input.js`・`{コントローラー}/input.css`: その機能の新規作成・編集(例: `issues/input.js`)
 - `{コントローラー}/{アクション}.js`・`{コントローラー}/{アクション}.css`: その画面だけ(例: `issues/new.js`)
 
+設定を流し込むrakeタスク(import.rake)は、有効ならこのディレクトリのtasks/に、無効ならRedmine本体のlib/tasks/に置きます。  
+lib/tasks/のimport.rakeは、RedmineのGitの管理外のファイルです。
+
 #### `redmine_customize_message`
 
 メッセージのカスタマイズ設定  
 言語ごとに、カスタマイズ用ベースディレクトリのlocales/へ言語ファイルを作ります  
-Redmine本体の言語ファイルの同じキーの表記を上書きします
+Redmine本体の言語ファイルの同じキーの表記を上書きします  
+`redmine_customize_base_dir`が`false`か空文字のときは使いません
 
 #### `redmine_restore`
 
@@ -273,6 +282,8 @@ Redmineのバックアップデータのリストア
 
 #### `redmine_bin_dir`
 
+#### `redmine_customize_enabled`
+
 #### `redmine_customize_dir`
 
 #### `redmine_customize_views_dir`
@@ -284,6 +295,8 @@ Redmineのバックアップデータのリストア
 #### `redmine_customize_hooks_dir`
 
 #### `redmine_customize_tasks_dir`
+
+#### `redmine_import_rake_dir`
 
 Example Playbook
 --------------

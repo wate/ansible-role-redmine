@@ -30,26 +30,3 @@
         owner: redmine
         group: redmine
         mode: '0644'
-    ## アセットの自動読み込みのテスト用のファイル(verify.ymlで確かめる)
-    - name: Create customize assets test directories
-      ansible.builtin.file:
-        path: "/opt/redmine/custom/assets/{{ item }}"
-        state: directory
-        owner: redmine
-        group: redmine
-        mode: '0755'
-      loop:
-        - stylesheets/account
-        - javascripts/account
-    - name: Create customize assets test files
-      ansible.builtin.copy:
-        content: "{{ item.content }}\n"
-        dest: "/opt/redmine/custom/assets/{{ item.path }}"
-        owner: redmine
-        group: redmine
-        mode: '0644'
-      loop:
-        - path: stylesheets/all.css
-          content: "/* molecule: all pages */"
-        - path: javascripts/account/login.js
-          content: "/* molecule: login page only */"

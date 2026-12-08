@@ -1,0 +1,59 @@
+---
+## --------------------
+## Redmineのデータベース設定(config/database.yml)
+## --------------------
+redmine_db_cfg:
+  production:
+    adapter: mysql2
+    database: redmine
+    host: localhost
+    username: redmine
+    password: redmine_password
+    encoding: utf8mb4
+  development:
+    adapter: mysql2
+    database: redmine_dev
+    host: localhost
+    username: redmine_dev_user
+    password: redmine_dev_password
+    encoding: utf8mb4
+  test:
+    adapter: mysql2
+    database: redmine_test
+    host: localhost
+    username: redmine_test_user
+    password: redmine_test_password
+    encoding: utf8mb4
+
+## --------------------
+## Redmineのベース設定
+## --------------------
+redmine_cfg:
+  default:
+    sudo_mode: true
+    sudo_mode_timeout: 15
+
+## --------------------
+## Pumaの追加設定
+## --------------------
+redmine_puma_extra_cfg: |
+  port 3000
+
+## --------------------
+## カスタマイズ用のディレクトリ(指定したときだけ有効)
+## --------------------
+redmine_customize_base_dir: custom
+
+## --------------------
+## メッセージのカスタマイズ設定
+## --------------------
+redmine_customize_message:
+  ja:
+    field_login: カスタマイズしたログインID
+
+## --------------------
+## Redmineの設定
+## 言語ファイルのテストのため、ログインしていない画面も日本語で出す
+## --------------------
+redmine_settings:
+  default_language: ja

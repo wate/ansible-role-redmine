@@ -39,6 +39,9 @@ redmine_config_dir: "{{ redmine_root }}/config"
 redmine_theme_dir: "{{ redmine_root }}/themes"
 redmine_plugin_dir: "{{ redmine_root }}/plugins"
 redmine_bin_dir: "{{ redmine_root }}/bin"
+## カスタマイズ用のディレクトリを使うかどうか。defaultsのredmine_customize_base_dirが空でない文字列のときだけ使う
+## false・空文字・未定義は使わない
+redmine_customize_enabled: "{{ redmine_customize_base_dir | default(false) is string and redmine_customize_base_dir | length > 0 }}"
 ## カスタマイズ用のディレクトリ。名前はdefaultsのredmine_customize_base_dirで変える
 ## 下のフォルダーの名前は固定で、config/additional_environment.rbがここから読み込む
 redmine_customize_dir: "{{ redmine_root }}/{{ redmine_customize_base_dir }}"
@@ -47,3 +50,6 @@ redmine_customize_locales_dir: "{{ redmine_customize_dir }}/locales"
 redmine_customize_assets_dir: "{{ redmine_customize_dir }}/assets"
 redmine_customize_hooks_dir: "{{ redmine_customize_dir }}/hooks"
 redmine_customize_tasks_dir: "{{ redmine_customize_dir }}/tasks"
+## import.rakeの置き場所。カスタマイズ用のディレクトリを使うならtasks/、使わないならRedmine本体のlib/tasks/
+## lib/tasks/のimport.rakeはRedmineのGitの管理外のファイルになる
+redmine_import_rake_dir: "{{ redmine_customize_tasks_dir if redmine_customize_enabled | bool else redmine_root ~ '/lib/tasks' }}"

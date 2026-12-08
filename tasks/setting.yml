@@ -50,24 +50,7 @@
         dest: "{{ redmine_root }}/config/configuration.yml"
         mode: "0644"
       notify: restart redmine
-    ## 既定では、カスタマイズルートのフォルダーを作るだけで、中身は置かない
-    - name: Create customize root directory
-      ansible.builtin.file:
-        path: "{{ redmine_customize_dir }}"
-        state: directory
-        mode: "0755"
-    ## assets/ は、public/の下のシンボリックリンクから配る(アセットの自動読み込みのため)
-    - name: Create customize assets directory
-      ansible.builtin.file:
-        path: "{{ redmine_customize_assets_dir }}"
-        state: directory
-        mode: "0755"
-    - name: Create customize assets public link
-      ansible.builtin.file:
-        src: "{{ redmine_customize_assets_dir }}"
-        dest: "{{ redmine_root }}/public/{{ redmine_customize_base_dir }}"
-        state: link
-    ## カスタマイズルートの仕組みと、redmine_additional_environmentの値を書く
+    ## カスタマイズ用のディレクトリの仕組み(有効なときだけ)と、redmine_additional_environmentの値を書く
     - name: Create/update additional environment file
       ansible.builtin.template:
         src: additional_environment.rb.j2

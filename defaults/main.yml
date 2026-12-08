@@ -2144,7 +2144,10 @@ redmine_sidekiq_service_dependencies: []
 ## Redmineのルートの下に作り、Redmine本体とプラグインを変えずに本体の設定を上書きします
 ## config/additional_environment.rbが、下の5つのフォルダーを読み込みます
 ## views/(ビューの差し替え)、locales/(言語ファイル)、assets/(CSS・JS)、hooks/(フック)、tasks/(rakeタスク)
-## ロールが作るのは、このディレクトリと、locales/・tasks/だけです
+## 既定は有効(custom)です
+## falseか空文字を指定すると無効になり、ディレクトリを作らず、読み込みも書きません
+## ロールが作るのは、このディレクトリと、locales/・assets/・hooks/・tasks/です
+## assets/は、public/の下に同じ名前のシンボリックリンクを作って配ります
 ## --------------------------
 redmine_customize_base_dir: custom
 
