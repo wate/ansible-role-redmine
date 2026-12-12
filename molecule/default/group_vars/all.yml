@@ -315,6 +315,12 @@ redmine_roles:
       ## 時間管理
       # 自分の作業時間の編集
       - edit_own_time_entries
+  ## assignableを書かずに、表示できる範囲だけを指定する(import.rakeの確認用)
+  - name: 閲覧者
+    issues_visibility: own
+    users_visibility: members_of_visible_projects
+    permissions:
+      - view_issues
 
 ## --------------------
 ## チケットの優先度
@@ -385,6 +391,14 @@ redmine_issue_custom_fields:
       - 運用保守
       - 問い合わせ
       - その他
+  ## 選択肢をハッシュで指定する(import.rakeの確認用)
+  - name: 影響範囲
+    field_format: list
+    visible: true
+    possible_values:
+      - value: 小
+      - value: 中
+      - value: 大
 
 ## --------------------
 ## プロジェクトのカスタムフィールド
@@ -493,6 +507,11 @@ redmine_user_custom_fields:
     field_format: string
     description: SlackのユーザーIDを設定します
     visible: false
+  ## 本人が編集できないようにする(import.rakeの確認用)
+  - name: 社員番号
+    field_format: string
+    visible: true
+    editable: false
 
 ## --------------------
 ## Redmineの設定
@@ -865,6 +884,7 @@ redmine_users:
     mail: check@example.com
     hide_mail: true
     password: authority_check_admin_password
+    warn_on_leaving_unsaved: false
     mail_notification: none
     admin: false
     auto_watch_on: false
@@ -1202,6 +1222,12 @@ redmine_issue_queries:
     total:
       - estimated_hours
       - spent_hours
+  ## 表示項目を指定せずに、説明だけを指定する(import.rakeの確認用)
+  - name: 説明だけのクエリ
+    description: 表示項目を指定しないクエリの説明
+    filters:
+      status:
+        operator: o
 
 ## --------------------
 ## プロジェクトのカスタムクエリ

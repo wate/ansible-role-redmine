@@ -236,9 +236,9 @@ namespace :redmine do
           # このロールにチケットを割り当て可能
           role.assignable = data['assignable'] if data.key?('assignable')
           # 表示できるチケット
-          role.issues_visibility = data['issues_visibility'] if data.key?('assignable')
+          role.issues_visibility = data['issues_visibility'] if data.key?('issues_visibility')
           # 表示できるユーザー
-          role.users_visibility = data['users_visibility'] if data.key?('assignable')
+          role.users_visibility = data['users_visibility'] if data.key?('users_visibility')
           # 表示できる作業時間
           if data.key?('time_entries_visibility')
             role.time_entries_visibility = data['time_entries_visibility']
@@ -551,7 +551,7 @@ namespace :redmine do
             user.pref.comments_sorting = data['comments_sorting']
           end
           # データを保存せずにページから移動するときに警告
-          user.pref.warn_on_leaving_unsaved = data['warn_on_leaving_unsaved'].to_bool if data.key?('warn_on_leaving_unsaved')
+          user.pref.warn_on_leaving_unsaved = (to_bool(data['warn_on_leaving_unsaved']) ? '1' : '0') if data.key?('warn_on_leaving_unsaved')
           # テキストエリアのフォント
           if data.key?('textarea_font') && TEXTAREA_FONT_VALUES.include?(data['textarea_font'])
             user.pref.textarea_font = data['textarea_font']
@@ -650,16 +650,12 @@ namespace :redmine do
           form_params = {
             c: [],
             visibility: Query::VISIBILITY_PUBLIC,
-            display_type: 'bord'
+            display_type: 'board'
           }
           ## フィルター
           form_params[:fields] = filter_fields
           form_params[:operators] = filter_operators
           form_params[:values] = filter_values
-          ## 説明
-          if data.key?('description') && data['description'].present?
-            form_params[:description] = data['description']
-          end
           ## 表示
           form_params[:visibility] = to_bool(data['visibility']) ? Query::VISIBILITY_PUBLIC : Query::VISIBILITY_PRIVATE if data.key?('visibility')
           ## 表示形式
@@ -678,6 +674,8 @@ namespace :redmine do
             end
           end
           project_query.build_from_params form_params
+          ## 説明(build_from_paramsは説明を受け取らないため、直接入れる)
+          project_query.description = data['description'] if data.key?('description') && data['description'].present?
           project_query.save!
           puts "* #{project_query.name}"
         end
@@ -899,7 +897,7 @@ namespace :redmine do
     # 選択肢
     if data.key?('possible_values') && data['field_format'] == 'list'
       if data['possible_values'].is_a?(Array)
-        choice_values = data['possible_values'].map { |item| item.is_a?(Hash) ? item.value : item }
+        choice_values = data['possible_values'].map { |item| item.is_a?(Hash) ? item['value'] : item }
         possible_values = choice_values.join("\n")
       else
         possible_values = data['possible_values']
@@ -940,10 +938,7 @@ namespace :redmine do
     if cf.is_a?(UserCustomField)
       # ユーザーカスタムフィールドの固有処理
       # 編集可能
-      cf.editable = true
-      if data.key?('editable')
-        cf.visible = to_bool(data['editable'])
-      end
+      cf.editable = data.key?('editable') ? to_bool(data['editable']) : true
     end
     if cf.is_a?(IssueCustomField)
       # チケットカスタムフィールドの固有処理
@@ -1154,10 +1149,6 @@ namespace :redmine do
     form_params[:fields] = filter_fields
     form_params[:operators] = filter_operators
     form_params[:values] = filter_values
-    ## 説明
-    if data.key?('description') && data['columns'].present?
-      form_params[:description] = data['description']
-    end
     ## 表示項目
     if data.key?('columns') && data['columns'].present?
       form_params[:c] = data['columns']
@@ -1174,6 +1165,8 @@ namespace :redmine do
     ## 合計
     form_params[:t] = data['total'] if data.key?('total')
     issue_query.build_from_params form_params
+    ## 説明(build_from_paramsは説明を受け取らないため、直接入れる)
+    issue_query.description = data['description'] if data.key?('description') && data['description'].present?
     issue_query.save!
     puts "* #{issue_query.name}"
   end
