@@ -69,9 +69,7 @@ redmine_plugins:
   additionals:
     repo: https://github.com/AlphaNodes/additionals.git
     directory: additionals
-    ## 2026-12-10からの設定の仕組みの作り替えの前の版に固定する
-    ## 新しい仕組みでは`Setting.plugin_additionals=`がなく、設定の取り込みが止まるため
-    version: a0b937b42bc38833388edbd08b5a82111a5ea9e4
+    version: main
   redmine_sudo:
     repo: https://github.com/AlphaNodes/redmine_sudo.git
     version: main

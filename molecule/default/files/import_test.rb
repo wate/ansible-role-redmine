@@ -204,12 +204,21 @@ class ImportTest < Minitest::Test
     }.each do |key, checker|
       checker.call(core[key]) if core.key?(key)
     end
-    # Plugin settings: assert presence if provided
-    # (Note: Exact value comparison skipped as plugin settings may have different serialization)
+    # Plugin settings
+    # additionalsの拡張設定で持つプラグインは、設定ごとに値を比べる
+    # それ以外は、Redmine標準の設定があることだけを確かめる(値の形がプラグインごとに違うため)
     plugin = yaml.select { |k, _| k.start_with?('plugin_') }
     plugin.each do |key, value|
-      stored = Setting[key]
-      assert stored, "Plugin setting '#{key}' not found"
+      plugin_id = key.delete_prefix('plugin_')
+      if defined?(Additionals::ExtendedSettings) && Additionals::ExtendedSettings.used_by?(plugin_id)
+        expected = AdditionalsSetting.typed_changes(plugin_id, value.to_h.symbolize_keys)
+        expected.each do |name, v|
+          assert_equal v, AdditionalsSetting.value(plugin_id, name), "Extended setting '#{plugin_id}.#{name}' does not match"
+        end
+      else
+        stored = Setting[key]
+        assert stored, "Plugin setting '#{key}' not found"
+      end
     end
   end
 

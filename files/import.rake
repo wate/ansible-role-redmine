@@ -83,6 +83,12 @@ namespace :redmine do
       klass.where(name: names).pluck(:id).map(&:to_s)
     end
 
+    # additionalsの拡張設定(AdditionalsSetting)で設定を持つプラグインか
+    # 拡張設定のない版のadditionalsや、ほかのプラグインはRedmine標準の設定で持つ
+    def extended_settings_plugin?(plugin_id)
+      defined?(Additionals::ExtendedSettings) && Additionals::ExtendedSettings.used_by?(plugin_id)
+    end
+
     # 作成者などに使う管理者。1回だけ取得して使い回す
     def admin_user
       @admin_user ||= User.find(ADMIN_USER_ID)
@@ -362,7 +368,15 @@ namespace :redmine do
         plugin_setting = redmine_setting.select {|key, value| key.start_with?('plugin_') }
         if plugin_setting.present?
           plugin_setting.each do |key, value|
-            if Redmine::Plugin.installed? key.sub('plugin_', '').to_s
+            plugin_id = key.delete_prefix('plugin_')
+            next unless Redmine::Plugin.installed? plugin_id
+
+            if extended_settings_plugin?(plugin_id)
+              # additionalsの拡張設定を使うプラグインは、設定を1つずつ別の行に保存する
+              # 宣言された型に合わせてから書き込む
+              changes = AdditionalsSetting.typed_changes(plugin_id, value.to_h.symbolize_keys)
+              AdditionalsSetting.write(plugin_id, changes, user: admin_user)
+            else
               Setting.send(key + '=', value.with_indifferent_access)
             end
           end
