@@ -21,3 +21,7 @@
     - name: Import customize message task
       ansible.builtin.import_tasks:
         file: customize/message.yml
+    - name: Import customize files task
+      ansible.builtin.import_tasks:
+        file: customize/files.yml
+      tags: role_redmine_customize_files

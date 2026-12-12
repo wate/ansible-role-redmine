@@ -1,7 +1,7 @@
 ---
 ## 言語ファイルは、カスタマイズ用のディレクトリのlocales/へ書く。読み込みはconfig/additional_environment.rbが行う
 - name: Create customize message files
-  when: redmine_customize_message | length > 0
+  when: redmine_customize.locales | default({}, true) | length > 0
   tags: role_redmine_customize_message
   block:
     - name: Create customize locales directory
@@ -16,7 +16,7 @@
         mode: "0644"
       vars:
         custom_message_setting: "{{ {custom_message.lang: custom_message.value} }}"
-      loop: "{{ redmine_customize_message | dict2items(key_name='lang') }}"
+      loop: "{{ redmine_customize.locales | dict2items(key_name='lang') }}"
       loop_control:
         loop_var: custom_message
         label: "{{ custom_message.lang }}"

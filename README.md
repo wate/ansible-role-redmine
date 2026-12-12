@@ -217,7 +217,7 @@ Redmineのルートの下に作り、Redmine本体とプラグインを変えず
 既定は有効(`custom`)です。`false`か空文字を指定すると無効になり、ディレクトリを作らず、config/additional_environment.rbにも読み込みを書きません  
 config/additional_environment.rbが、下の5つのフォルダーを読み込みます  
 views/(ビューの差し替え)、locales/(言語ファイル)、assets/(CSS・JS)、hooks/(フック)、tasks/(rakeタスク)  
-ロールが作るのは、このディレクトリと、locales/・assets/・hooks/・tasks/です
+ロールが作るのは、このディレクトリと、locales/・assets/・hooks/・tasks/です。views/は、`redmine_customize`でビューを置くときに作ります
 
 hooks/の下の.rbは、Redmineの起動時に名前順にすべて読み込みます。  
 `Redmine::Hook::ViewListener`などを継承したクラスは、Redmineが自動で登録します。`Redmine::Hook.add_listener`は呼ばないでください(二重に登録されます)。  
@@ -237,12 +237,41 @@ URLには更新日時をクエリで付けるため、書き換えたファイ�
 設定を流し込むrakeタスク(import.rake)は、有効ならこのディレクトリのtasks/に、無効ならRedmine本体のlib/tasks/に置きます。  
 lib/tasks/のimport.rakeは、RedmineのGitの管理外のファイルです。
 
-#### `redmine_customize_message`
+#### `redmine_customize`
 
-メッセージのカスタマイズ設定  
-言語ごとに、カスタマイズ用ベースディレクトリのlocales/へ言語ファイルを作ります  
-Redmine本体の言語ファイルの同じキーの表記を上書きします  
+カスタマイズ用のディレクトリへ置くファイル  
+キーごとに、カスタマイズ用のディレクトリの同じ名前のフォルダーへ置きます  
 `redmine_customize_base_dir`が`false`か空文字のときは使いません
+
+- `locales`: 言語ごとの表記。言語ごとにlocales/へ言語ファイルを作り、Redmine本体の言語ファイルの同じキーの表記を上書きします
+- `views`・`assets`・`hooks`・`tasks`: 置くファイルの一覧。`src`のファイルを、テンプレートとして展開せずに、そのまま`dest`へ写します
+    - `src`: 置くファイル。`ansible.builtin.copy`の`src`と同じく、playbookのfiles/からの相対パスか絶対パスで書きます
+    - `dest`: キーのフォルダーからのパス。省いたときは`src`のファイル名です。途中のフォルダーは作ります
+    - `removed`: `true`のとき、`dest`のファイルを消します(`src`は要りません)
+
+`locales`・`views`・`hooks`が変わったとき(消したときを含む)は、Redmineを再起動します。  
+本番の設定では、ビューを探した結果を覚えておき、言語ファイルとフックは起動時にだけ読むためです。  
+`assets`・`tasks`は再起動しません。  
+hooks/customize_assets.rbとtasks/import.rakeはロールが置くため、同じ名前のファイルは置かないでください。
+
+```yaml
+redmine_customize:
+  locales:
+    ja:
+      field_tracker: チケット種別
+  views:
+    - src: files/redmine/views/issues/_form.html.erb
+      dest: issues/_form.html.erb
+    - dest: issues/_old_partial.html.erb
+      removed: true
+  assets:
+    - src: files/redmine/assets/stylesheets/all.css
+      dest: stylesheets/all.css
+  hooks:
+    - src: files/redmine/hooks/my_hook.rb
+  tasks:
+    - src: files/redmine/tasks/my_task.rake
+```
 
 #### `redmine_restore`
 

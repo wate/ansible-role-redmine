@@ -50,6 +50,27 @@ redmine_customize_locales_dir: "{{ redmine_customize_dir }}/locales"
 redmine_customize_assets_dir: "{{ redmine_customize_dir }}/assets"
 redmine_customize_hooks_dir: "{{ redmine_customize_dir }}/hooks"
 redmine_customize_tasks_dir: "{{ redmine_customize_dir }}/tasks"
+## defaultsのredmine_customizeで、ファイルを置く種類ごとの置き場所と一覧
+## restart: 変わったときにRedmineの再起動が要るか
+## 本番の設定ではビューを探した結果を覚えておき、フックは起動時にだけ読むため要る
+## assets/はpublic/から配り、tasks/はrakeの実行のたびに読むため要らない
+redmine_customize_file_groups:
+  - kind: views
+    dir: "{{ redmine_customize_views_dir }}"
+    restart: true
+    files: "{{ redmine_customize.views | default([], true) }}"
+  - kind: assets
+    dir: "{{ redmine_customize_assets_dir }}"
+    restart: false
+    files: "{{ redmine_customize.assets | default([], true) }}"
+  - kind: hooks
+    dir: "{{ redmine_customize_hooks_dir }}"
+    restart: true
+    files: "{{ redmine_customize.hooks | default([], true) }}"
+  - kind: tasks
+    dir: "{{ redmine_customize_tasks_dir }}"
+    restart: false
+    files: "{{ redmine_customize.tasks | default([], true) }}"
 ## import.rakeの置き場所。カスタマイズ用のディレクトリを使うならtasks/、使わないならRedmine本体のlib/tasks/
 ## lib/tasks/のimport.rakeはRedmineのGitの管理外のファイルになる
 redmine_import_rake_dir: "{{ redmine_customize_tasks_dir if redmine_customize_enabled | bool else redmine_root ~ '/lib/tasks' }}"

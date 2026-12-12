@@ -64,6 +64,22 @@
         that:
           - import_rake_tasks_result.stdout is search("rake redmine:import ")
           - import_rake_tasks_result.stdout is not search("message_customize")
+    ## group_varsのredmine_customize.tasksで置いたrakeタスクのテスト
+    - name: List customize rake tasks
+      ansible.builtin.command:
+        cmd: bundle exec rake -T redmine:molecule
+        chdir: /opt/redmine
+      environment:
+        RAILS_ENV: production
+      become: true
+      become_user: redmine
+      register: customize_rake_tasks_result
+      changed_when: false
+    - name: Assert customize rake task is loaded
+      ansible.builtin.assert:
+        that: customize_rake_tasks_result.stdout is search("rake redmine:molecule:customize")
+        fail_msg: "Customize rake task is not loaded"
+        success_msg: "Customize rake task is loaded"
     ## HTTPレスポンステスト
     - name: Test HTTP response
       block:
@@ -80,7 +96,7 @@
             that: http_response.status in [200, 302, 403]
             fail_msg: "HTTP response is not successful"
             success_msg: "HTTP response is successful (status: {{ http_response.status }})"
-    ## 言語ファイルの表記が画面に出ることのテスト(group_varsのredmine_customize_message)
+    ## 言語ファイルの表記が画面に出ることのテスト(group_varsのredmine_customize.locales)
     - name: Check login page
       ansible.builtin.uri:
         url: http://localhost:3000/login
@@ -91,7 +107,24 @@
         that: login_page_result.content is search("カスタマイズしたログインID")
         fail_msg: "Customized message is not shown on login page"
         success_msg: "Customized message is shown on login page"
-    ## アセットの自動読み込みのテスト(converge.ymlで置いたファイル)
+    ## group_varsのredmine_customize.hooksで置いたフックリスナーのテスト
+    - name: Assert customize hook listener on login page
+      ansible.builtin.assert:
+        that: 'login_page_result.content is search("<!-- molecule: customize hook -->")'
+        fail_msg: "Customize hook listener is not loaded"
+        success_msg: "Customize hook listener is loaded"
+    ## group_varsのredmine_customize.viewsで置いたビューのテスト
+    - name: Check welcome page
+      ansible.builtin.uri:
+        url: http://localhost:3000/
+        return_content: true
+      register: welcome_page_result
+    - name: Assert customize view on welcome page
+      ansible.builtin.assert:
+        that: 'welcome_page_result.content is search("molecule: customized welcome")'
+        fail_msg: "Customize view is not used"
+        success_msg: "Customize view is used"
+    ## アセットの自動読み込みのテスト(group_varsのredmine_customize.assetsで置いたファイル)
     - name: Assert customize assets on login page
       ansible.builtin.assert:
         that:
@@ -131,6 +164,11 @@
           ansible.builtin.systemd_service:
             name: redmine
           register: redmine_pid_before
+        - name: Create customize asset directory for lost password page
+          ansible.builtin.file:
+            path: /opt/redmine/custom/assets/stylesheets/account
+            state: directory
+            mode: "0755"
         - name: Add customize asset file for lost password page
           ansible.builtin.copy:
             content: "/* molecule: lost password page only */\n"
@@ -162,3 +200,75 @@
               - redmine_pid_before.status.MainPID == redmine_pid_after.status.MainPID
             fail_msg: "Customize assets do not follow files without restart"
             success_msg: "Customize assets follow files without restart"
+    ## removed: trueで消すことと、再起動の有無のテスト
+    ## 消したファイルは次の実行で置き直すため、冪等性の段階と両立しない。ここでロールのcustomize/filesだけを呼び出して確かめる
+    - name: Test removing customize files
+      block:
+        - name: Get Redmine process id before removing asset
+          ansible.builtin.systemd_service:
+            name: redmine
+          register: redmine_pid_before_asset_removal
+        - name: Remove customize asset by redmine_customize
+          ansible.builtin.include_role:
+            name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+            tasks_from: customize/files.yml
+          vars:
+            redmine_customize:
+              assets:
+                - dest: stylesheets/all.css
+                  removed: true
+        - name: Flush handlers after removing asset
+          ansible.builtin.meta: flush_handlers
+        - name: Check removed customize asset
+          ansible.builtin.stat:
+            path: /opt/redmine/custom/assets/stylesheets/all.css
+          register: removed_asset_result
+        - name: Get Redmine process id after removing asset
+          ansible.builtin.systemd_service:
+            name: redmine
+          register: redmine_pid_after_asset_removal
+        - name: Assert asset is removed without restart
+          ansible.builtin.assert:
+            that:
+              - not removed_asset_result.stat.exists
+              - redmine_pid_before_asset_removal.status.MainPID == redmine_pid_after_asset_removal.status.MainPID
+            fail_msg: "Asset is not removed, or Redmine was restarted"
+            success_msg: "Asset is removed without restart"
+        - name: Remove customize view by redmine_customize
+          ansible.builtin.include_role:
+            name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+            tasks_from: customize/files.yml
+          vars:
+            redmine_customize:
+              views:
+                - dest: welcome/index.html.erb
+                  removed: true
+        - name: Flush handlers after removing view
+          ansible.builtin.meta: flush_handlers
+        - name: Get Redmine process id after removing view
+          ansible.builtin.systemd_service:
+            name: redmine
+          register: redmine_pid_after_view_removal
+        - name: Wait for Redmine to be ready after restart
+          ansible.builtin.uri:
+            url: http://localhost:3000/
+            return_content: true
+          register: welcome_page_removed_result
+          until: welcome_page_removed_result.status == 200
+          retries: 30
+          delay: 2
+        - name: Assert view is removed with restart
+          ansible.builtin.assert:
+            that:
+              - redmine_pid_after_asset_removal.status.MainPID != redmine_pid_after_view_removal.status.MainPID
+              - 'welcome_page_removed_result.content is not search("molecule: customized welcome")'
+            fail_msg: "View is not removed, or Redmine was not restarted"
+            success_msg: "View is removed with restart"
+      always:
+        ## molecule verifyを繰り返せるよう、group_varsの状態へ戻す
+        - name: Restore customize files
+          ansible.builtin.include_role:
+            name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+            tasks_from: customize/files.yml
+        - name: Flush handlers after restoring files
+          ansible.builtin.meta: flush_handlers

@@ -45,11 +45,28 @@ redmine_puma_extra_cfg: |
 redmine_customize_base_dir: custom
 
 ## --------------------
-## メッセージのカスタマイズ設定
+## カスタマイズ用のディレクトリへ置くファイル
+## srcは、このシナリオのfiles/からのパス
 ## --------------------
-redmine_customize_message:
-  ja:
-    field_login: カスタマイズしたログインID
+redmine_customize:
+  locales:
+    ja:
+      field_login: カスタマイズしたログインID
+  views:
+    - src: views/welcome/index.html.erb
+      dest: welcome/index.html.erb
+  assets:
+    - src: assets/stylesheets/all.css
+      dest: stylesheets/all.css
+    - src: assets/javascripts/account/login.js
+      dest: javascripts/account/login.js
+  hooks:
+    - src: hooks/molecule_hook.rb
+  tasks:
+    - src: tasks/molecule.rake
+    ## ないファイルを消すときに止まらないことを確かめる
+    - dest: molecule_removed.rake
+      removed: true
 
 ## --------------------
 ## Redmineの設定
