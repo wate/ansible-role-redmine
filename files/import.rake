@@ -184,7 +184,8 @@ namespace :redmine do
         import_trackers.concat trackers.select {|item| item['copy_workflow_from'].present? }
         import_trackers.each do |data|
           tracker = find_or_initialize_record(Tracker, data)
-          if tracker.new_record?
+          is_new = tracker.new_record?
+          if is_new
             tracker.core_fields = [
               'assigned_to_id',
               'category_id',
@@ -212,7 +213,8 @@ namespace :redmine do
           end
           tracker.position = data['position'] if data['position'].present?
           tracker.save!
-          if data['copy_workflow_from'].present?
+          # 新規登録時のみワークフローのコピーを実行(ロールと同じ。取り込み直しでコピーし直さない)
+          if is_new && data['copy_workflow_from'].present?
             copy_from = Tracker.find_by(name: data['copy_workflow_from'])
             tracker.copy_workflow_rules(copy_from) if copy_from
           end
@@ -246,8 +248,9 @@ namespace :redmine do
           # 権限
           role.permissions = data['permissions'].map(&:to_sym) if data.key?('permissions')
           # 権限(追加)
+          # 取り込み直しで同じ権限が重ならないよう、permissions=で入れて重複を除く
           if data.key?('append_permissions')
-            role.permissions.concat data['append_permissions'].map(&:to_sym)
+            role.permissions = role.permissions + data['append_permissions'].map(&:to_sym)
           end
           # メンバーの管理
           role.all_roles_managed = '1'
@@ -730,7 +733,16 @@ namespace :redmine do
         if Redmine::Plugin.installed? :view_customize
           import_with_data_file('view_customize.yml', 'view_customize settings') do |settings|
             settings.each do |data|
-              view_customize = find_or_initialize_record(ViewCustomize, data, name_key: 'comments')
+              # 変数のnameはコメント(comments)に入れ、取り込み直しではコメントで探す
+              comments = data['comments'] || data['name']
+              view_customize = if data['id'].present?
+                ViewCustomize.find_or_initialize_by(id: data['id'])
+              elsif comments.present?
+                ViewCustomize.find_or_initialize_by(comments: comments)
+              else
+                ViewCustomize.new
+              end
+              view_customize.comments = comments if comments.present?
               view_customize.code = data['code']
               view_customize.path_pattern = data['path_pattern'] if data.key?('path_pattern')
               view_customize.project_pattern = data['project_pattern'] if data.key?('project_pattern')
