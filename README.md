@@ -246,7 +246,7 @@ lib/tasks/のimport.rakeは、RedmineのGitの管理外のファイルです。
 - `locales`: 言語ごとの表記。言語ごとにlocales/へ言語ファイルを作り、Redmine本体の言語ファイルの同じキーの表記を上書きします
 - `views`・`assets`・`hooks`・`tasks`: 置くファイルの一覧。`src`のファイルを、テンプレートとして展開せずに、そのまま`dest`へ写します
     - `src`: 置くファイル。`ansible.builtin.copy`の`src`と同じく、playbookのfiles/からの相対パスか絶対パスで書きます
-    - `dest`: キーのフォルダーからのパス。省いたときは`src`のファイル名です。途中のフォルダーは作ります
+    - `dest`: キーのフォルダーからのパス。省いたときは`src`のファイル名です。途中のフォルダーは作ります。絶対パスや`..`を含むパスは、フォルダーの外を指すためエラーで止めます
     - `removed`: `true`のとき、`dest`のファイルを消します(`src`は要りません)
 
 `locales`・`views`・`hooks`が変わったとき(消したときを含む)は、Redmineを再起動します。  

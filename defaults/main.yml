@@ -2159,7 +2159,7 @@ redmine_customize_base_dir: custom
 ## locales: 言語ごとの表記。言語ごとにlocales/へ言語ファイルを作り、Redmine本体の言語ファイルの同じキーの表記を上書きします
 ## views・assets・hooks・tasks: 置くファイルの一覧。srcのファイルを、そのままdestへ写します(テンプレートとしては展開しません)
 ##   src: 置くファイル。ansible.builtin.copyのsrcと同じく、playbookのfiles/からの相対パスか絶対パスで書きます
-##   dest: キーのフォルダーからのパス。省いたときはsrcのファイル名
+##   dest: キーのフォルダーからのパス。省いたときはsrcのファイル名。絶対パスや..を含むパスはエラーで止めます
 ##   removed: trueのとき、destのファイルを消します(srcは要りません)
 ## locales・views・hooksが変わったときは、Redmineを再起動します。assets・tasksは再起動しません
 ## hooks/customize_assets.rbとtasks/import.rakeはロールが置くため、同じ名前のファイルは置かないでください

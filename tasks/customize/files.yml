@@ -1,6 +1,19 @@
 ---
 ## defaultsのredmine_customizeの、views・assets・hooks・tasksのファイルを置く・消す
 ## テンプレートとしては展開せず、そのまま写す
+## destがキーのフォルダーの外を指すとき(絶対パス・..を含む)は止める
+- name: Check customize file destinations
+  ansible.builtin.assert:
+    that:
+      - redmine_customize_file_dest is not abs
+      - "'..' not in redmine_customize_file_dest.split('/')"
+    fail_msg: "redmine_customize.{{ item.0.kind }}のdestは、{{ item.0.kind }}/の中を指してください: {{ redmine_customize_file_dest }}"
+    quiet: true
+  vars:
+    redmine_customize_file_dest: "{{ item.1.dest if item.1.dest is defined else item.1.src | basename }}"
+  loop: "{{ redmine_customize_file_groups | subelements('files') }}"
+  loop_control:
+    label: "{{ item.0.kind }}/{{ redmine_customize_file_dest }}"
 - name: Create customize file directories
   ansible.builtin.file:
     path: "{{ (item.0.dir ~ '/' ~ redmine_customize_file_dest) | dirname }}"

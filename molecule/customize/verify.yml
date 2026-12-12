@@ -200,6 +200,36 @@
               - redmine_pid_before.status.MainPID == redmine_pid_after.status.MainPID
             fail_msg: "Customize assets do not follow files without restart"
             success_msg: "Customize assets follow files without restart"
+    ## destがフォルダーの外を指すときに止まることのテスト
+    - name: Test customize file destination outside directory
+      block:
+        - name: Include customize files with destination outside directory
+          ansible.builtin.include_role:
+            name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+            tasks_from: customize/files.yml
+          vars:
+            redmine_customize:
+              views:
+                - src: views/welcome/index.html.erb
+                  dest: ../molecule_outside.html.erb
+        - name: Mark destination outside directory as not stopped
+          ansible.builtin.set_fact:
+            customize_outside_dest_stopped: false
+      rescue:
+        - name: Mark destination outside directory as stopped
+          ansible.builtin.set_fact:
+            customize_outside_dest_stopped: true
+    - name: Check file outside customize views directory
+      ansible.builtin.stat:
+        path: /opt/redmine/custom/molecule_outside.html.erb
+      register: customize_outside_file_result
+    - name: Assert destination outside directory is stopped
+      ansible.builtin.assert:
+        that:
+          - customize_outside_dest_stopped
+          - not customize_outside_file_result.stat.exists
+        fail_msg: "Destination outside directory is not stopped"
+        success_msg: "Destination outside directory is stopped"
     ## removed: trueで消すことと、再起動の有無のテスト
     ## 消したファイルは次の実行で置き直すため、冪等性の段階と両立しない。ここでロールのcustomize/filesだけを呼び出して確かめる
     - name: Test removing customize files
