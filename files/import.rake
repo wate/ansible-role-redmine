@@ -38,6 +38,16 @@ MAIL_NOTIFICATION_VALUES = %w[
 ].freeze
 
 COMMENTS_SORTING_VALUES = %w[asc desc].freeze
+
+# カスタムフィールドの形式ごとに、設定できる項目
+CUSTOM_FIELD_LENGTH_FORMATS = %w[string text link int float].freeze
+CUSTOM_FIELD_REGEXP_FORMATS = %w[string text link int float].freeze
+CUSTOM_FIELD_DEFAULT_VALUE_FORMATS = %w[string text link int float date bool].freeze
+CUSTOM_FIELD_TEXT_FORMATTING_FORMATS = %w[string text].freeze
+CUSTOM_FIELD_URL_PATTERN_FORMATS = %w[string link date int float list bool].freeze
+CUSTOM_FIELD_EDIT_TAG_STYLE_FORMATS = %w[version user list bool enumeration].freeze
+CUSTOM_FIELD_MULTIPLE_FORMATS = %w[version user list enumeration].freeze
+CUSTOM_FIELD_SEARCHABLE_FORMATS = %w[string text list].freeze
 TEXTAREA_FONT_VALUES = %w[monospace proportional].freeze
 
 namespace :redmine do
@@ -71,6 +81,11 @@ namespace :redmine do
     def names_to_ids(klass, names)
       return [] unless names.present?
       klass.where(name: names).pluck(:id).map(&:to_s)
+    end
+
+    # 作成者などに使う管理者。1回だけ取得して使い回す
+    def admin_user
+      @admin_user ||= User.find(ADMIN_USER_ID)
     end
 
     # 真偽値を安全に変換する共通メソッド
@@ -342,7 +357,6 @@ namespace :redmine do
         end
         ## プラグインの設定をインポート
         plugin_setting = redmine_setting.select {|key, value| key.start_with?('plugin_') }
-        puts plugin_setting
         if plugin_setting.present?
           plugin_setting.each do |key, value|
             if Redmine::Plugin.installed? key.sub('plugin_', '').to_s
@@ -357,30 +371,23 @@ namespace :redmine do
     desc '「ワークフロー」をインポートします'
     task :workflow => :environment do
       import_with_data_file('workflow.yml', 'workflow') do |workflows|
-        all_statuses = IssueStatus.all
+        # ステータスは1回だけ読み、名前で引けるようにする
+        all_statuses = IssueStatus.all.to_a
+        status_ids = all_statuses.map { |status| status.id.to_s }
+        statuses_by_name = all_statuses.index_by(&:name)
         workflows.each do |data|
           roles = Role.where(:name =>  data['roles']).to_a
           trackers = Tracker.where(:name =>  data['trackers']).to_a
 
-          transitions = {}
-          status_ids = all_statuses.pluck(:id).map { |item| item.to_s }
-          status_ids.prepend '0'
-          status_ids.each do |status_id|
-            all_statuses.each do |status|
-              transitions[status_id] = {} unless transitions.key?(status_id)
-              transitions[status_id][status.id.to_s] = {'always' => false, 'author' => false, 'assignee' => false}
-            end
+          # 遷移元の'0'は新規作成時を表す
+          transitions = (['0'] + status_ids).index_with do
+            status_ids.index_with { {'always' => false, 'author' => false, 'assignee' => false} }
           end
           data['transitions'].each do |transition|
-            from_status_id = '0'
-            if transition['from']
-              from_status = IssueStatus.find_by(name: transition['from'])
-              from_status_id = from_status.id.to_s if from_status
-            end
-            to_statuses = IssueStatus.where(:name => transition['to'])
-            to_statuses.each do |to_status|
-              to_status_id = to_status.id.to_s
-              transitions[from_status_id][to_status_id]['always'] = true
+            from_status_id = statuses_by_name[transition['from']]&.id&.to_s || '0'
+            Array(transition['to']).uniq.each do |to_name|
+              to_status = statuses_by_name[to_name]
+              transitions[from_status_id][to_status.id.to_s]['always'] = true if to_status
             end
           end
           WorkflowTransition.replace_transitions(trackers, roles, transitions)
@@ -391,8 +398,11 @@ namespace :redmine do
     desc '「フィールドの権限」をインポートします'
     task :field_permission => :environment do
       import_with_data_file('field_permission.yml', 'workflow permission') do |field_permissions|
-        all_statuses = IssueStatus.all
-        status_ids = all_statuses.pluck(:id).map { |item| item.to_s }
+        # ステータスとカスタムフィールドは1回だけ読み、名前で引けるようにする
+        all_statuses = IssueStatus.all.to_a
+        status_ids = all_statuses.map { |status| status.id.to_s }
+        status_ids_by_name = all_statuses.to_h { |status| [status.name, status.id.to_s] }
+        custom_fields_by_name = IssueCustomField.all.index_by(&:name)
         permission_fields = {
           'project' => {
             'name' => 'project_id',
@@ -460,22 +470,17 @@ namespace :redmine do
             update_fields = setting['fields']
             update_fields = [update_fields] unless update_fields.is_a?(Array)
             custom_field_names = update_fields.reject {|field| core_fields.include?(field) }
-            if custom_field_names.present?
-              custom_fields = IssueCustomField.where(:name => custom_field_names)
-            end
-            update_status_ids = IssueStatus.where(:name => setting['statuses']).pluck(:id).map { |item| item.to_s }
+            custom_fields = custom_field_names.uniq.filter_map { |name| custom_fields_by_name[name] }
+            update_status_ids = Array(setting['statuses']).uniq.filter_map { |name| status_ids_by_name[name] }
             update_status_ids.each do |update_status_id|
               update_fields.each do |update_field|
-                field_name = update_field
-                if permission_fields.key?(field_name)
-                  field_name = permission_fields[field_name]['name'] if permission_fields[field_name].key?('name')
-                  permissions[update_status_id][field_name] = setting['permission']
-                end
-                if custom_fields.present?
-                  custom_fields.each do |cf|
-                    permissions[update_status_id][cf.id] = setting['permission']
-                  end
-                end
+                next unless permission_fields.key?(update_field)
+
+                field_name = permission_fields[update_field]['name'] || update_field
+                permissions[update_status_id][field_name] = setting['permission']
+              end
+              custom_fields.each do |cf|
+                permissions[update_status_id][cf.id] = setting['permission']
               end
             end
           end
@@ -617,7 +622,7 @@ namespace :redmine do
           project_query = find_or_initialize_record(ProjectQuery, data)
           if project_query.new_record?
             project_query.visibility = Query::VISIBILITY_PUBLIC
-            project_query.user = User.find(ADMIN_USER_ID)
+            project_query.user = admin_user
           end
           project_query.name = data['name']
           project_query.project = nil
@@ -773,7 +778,7 @@ namespace :redmine do
               template.link_title = data['link_title'] if data.key?('link_title')
               ## 表示順序
               template.position = data['position'] if data.key?('position')
-              template.author = User.find(ADMIN_USER_ID) if template.new_record?
+              template.author = admin_user if template.new_record?
               template.save!
               puts "* #{template.title}"
             end
@@ -812,7 +817,7 @@ namespace :redmine do
               end
               ## 表示位置
               template.position = data['position'] if data.key?('position')
-              template.author = User.find(ADMIN_USER_ID) if template.new_record?
+              template.author = admin_user if template.new_record?
               template.save!
               puts "* #{template.name}"
             end
@@ -843,15 +848,6 @@ namespace :redmine do
 
   ## カスタムフィールドのインポート
   def import_custom_field(cf, data)
-    allow_length_formats = ['string', 'text', 'link', 'int', 'float']
-    allow_regexp_formats = ['string', 'text', 'link', 'int', 'float']
-    allow_default_value_formats = ['string', 'text', 'link', 'int', 'float', 'date', 'bool']
-    allow_text_formatting_formats = ['string', 'text']
-    allow_url_pattern_formats = ['string', 'link', 'date', 'int', 'float', 'list', 'bool']
-    allow_edit_tag_style_formats = ['version', 'user', 'list', 'bool', 'enumeration']
-    allow_multiple_formats = ['version', 'user', 'list', 'enumeration']
-    allow_searchable_formats = ['string', 'text', 'list']
-
     # 形式
     cf.field_format = data['field_format']
     # 名称
@@ -861,31 +857,31 @@ namespace :redmine do
     # 必須
     cf.is_required = to_bool(data['is_required']) if data.key?('is_required')
     # 最小値または最小文字列長
-    if data.key?('min_length') && allow_length_formats.include?(data['field_format'])
+    if data.key?('min_length') && CUSTOM_FIELD_LENGTH_FORMATS.include?(data['field_format'])
       cf.min_length = data['min_length'].to_s
     end
     # 最大値値または最小文字列長
-    if data.key?('max_length') && allow_length_formats.include?(data['field_format'])
+    if data.key?('max_length') && CUSTOM_FIELD_LENGTH_FORMATS.include?(data['field_format'])
       cf.max_length = data['max_length'].to_s
     end
     # 正規表現
-    if data.key?('regexp') && allow_regexp_formats.include?(data['field_format'])
+    if data.key?('regexp') && CUSTOM_FIELD_REGEXP_FORMATS.include?(data['field_format'])
       cf.regexp = data['regexp']
     end
     # 初期値
-    if data.key?('default_value') && allow_default_value_formats.include?(data['field_format'])
+    if data.key?('default_value') && CUSTOM_FIELD_DEFAULT_VALUE_FORMATS.include?(data['field_format'])
       cf.default_value = data['default_value'].to_s
     end
     # テキスト書式
-    if data.key?('text_formatting') && allow_text_formatting_formats.include?(data['field_format'])
+    if data.key?('text_formatting') && CUSTOM_FIELD_TEXT_FORMATTING_FORMATS.include?(data['field_format'])
       cf.text_formatting = to_bool(data['text_formatting'])
     end
     # 値に設定するリンクURL
-    if data.key?('url_pattern') && allow_url_pattern_formats.include?(data['field_format'])
+    if data.key?('url_pattern') && CUSTOM_FIELD_URL_PATTERN_FORMATS.include?(data['field_format'])
       cf.url_pattern = data['url_pattern']
     end
     # 表示(入力形式)
-    if data.key?('edit_tag_style') && allow_edit_tag_style_formats.include?(data['field_format'])
+    if data.key?('edit_tag_style') && CUSTOM_FIELD_EDIT_TAG_STYLE_FORMATS.include?(data['field_format'])
       edit_tag_style = nil
       if ['check_box', 'radio'].include?(data['edit_tag_style'])
         edit_tag_style = data['edit_tag_style']
@@ -893,11 +889,11 @@ namespace :redmine do
       end
     end
     # 複数選択
-    if data.key?('multiple') && allow_multiple_formats.include?(data['field_format'])
+    if data.key?('multiple') && CUSTOM_FIELD_MULTIPLE_FORMATS.include?(data['field_format'])
       cf.multiple = to_bool(data['multiple'])
     end
     # 検索対象
-    if data.key?('searchable') && allow_searchable_formats.include?(data['field_format'])
+    if data.key?('searchable') && CUSTOM_FIELD_SEARCHABLE_FORMATS.include?(data['field_format'])
       cf.searchable = to_bool(data['searchable'])
     end
     # 選択肢
@@ -953,11 +949,13 @@ namespace :redmine do
       # チケットカスタムフィールドの固有処理
       # トラッカー
       if data.key?('trackers') && data['trackers'].present?
+        # 名前で書いたトラッカーは、1回の問い合わせでまとめて引く
+        trackers_by_name = Tracker.where(name: data['trackers'].reject { |t| t.is_a?(Hash) }).index_by(&:name)
         trackers = data['trackers'].map do |t|
           if t.is_a?(Hash)
             find_or_initialize_record(Tracker, t)
           else
-            Tracker.find_by(name: t)
+            trackers_by_name[t]
           end
         end
         cf.tracker_ids = trackers.pluck(:id).map {|v| v.to_s }
@@ -1016,9 +1014,12 @@ namespace :redmine do
     if data.key?('members')
       puts "\n#### Import member\n\n"
       project.delete_all_members
+      # 利用者とロールは、メンバーの分をまとめて引く
+      users_by_login = User.where(login: data['members'].map { |member| member['login'] }).index_by(&:login)
+      role_ids_by_name = Role.where(name: data['members'].flat_map { |member| Array(member['role']) }).pluck(:name, :id).to_h
       data['members'].each do |member|
-        user = User.find_by(login: member['login'])
-        role_ids = Role.where(name: member['role']).pluck(:id)
+        user = users_by_login[member['login']]
+        role_ids = Array(member['role']).uniq.filter_map { |name| role_ids_by_name[name] }
         if user && role_ids.present?
           project_member = Member.new(:project => project, :user_id => user.id)
           project_member.role_ids = role_ids
@@ -1074,9 +1075,9 @@ namespace :redmine do
       elsif data.instance_of?(Hash) && data['content']
         content.text = data['content']
       end
-      content.author = User.find(ADMIN_USER_ID)
-      wiki_page.save_with_content(content)
-      wiki_page.save!
+      content.author = admin_user
+      # 保存できたときは、ページをもう一度保存しない。できなかったときは、これまでどおりsave!で止める
+      wiki_page.save! unless wiki_page.save_with_content(content)
       puts "* " + wiki_page.title
       if data.instance_of?(Hash)
         # if data.key?('files') && data['files']
@@ -1106,7 +1107,7 @@ namespace :redmine do
       issue_query.visibility = Query::VISIBILITY_PUBLIC
       # 全プロジェクト向け
       issue_query.project = project
-      issue_query.user = User.find(ADMIN_USER_ID)
+      issue_query.user = admin_user
     end
     ## 名前
     issue_query.name = data['name']
@@ -1190,16 +1191,17 @@ namespace :redmine do
     if data.key?('filename') && data['filename'].present?
       filename = data['filename']
     end
-    attachment_count = Attachment.where({container: container, filename: filename, digest: digest}).count
-    if attachment_count == 0
-      attachment = Attachment.new({container: container, author: User.find(ADMIN_USER_ID)})
-      attachment.file = File.open(data['file'])
-      attachment.filename = filename
-      if data.key?('description') && data['description'].present?
-        attachment.description = data['description']
+    unless Attachment.where({container: container, filename: filename, digest: digest}).exists?
+      File.open(data['file']) do |file|
+        attachment = Attachment.new({container: container, author: admin_user})
+        attachment.file = file
+        attachment.filename = filename
+        if data.key?('description') && data['description'].present?
+          attachment.description = data['description']
+        end
+        attachment.save!
+        puts({container_type: attachment.container_type, container_id: attachment.container_id, filename: attachment.filename})
       end
-      attachment.save!
-      puts({container_type: attachment.container_type, container_id: attachment.container_id, filename: attachment.filename})
     end
     FileUtils.rm_f(data['file']) unless ENV['IMPORT_DATA_FILE_NO_DELETE']
   end
