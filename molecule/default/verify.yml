@@ -78,13 +78,6 @@
             that: check_installed_theme_result.stat.exists
     - name: Test plugin
       block:
-        - name: Check installed view_customize plugin
-          ansible.builtin.stat:
-            path: /opt/redmine/plugins/view_customize
-          register: check_installed_plugin_result
-        - name: Assert installed view_customize plugin
-          ansible.builtin.assert:
-            that: check_installed_plugin_result.stat.exists
         - name: Check installed redmine_issue_templates plugin
           ansible.builtin.stat:
             path: /opt/redmine/plugins/redmine_issue_templates
@@ -120,15 +113,50 @@
         - name: Assert installed redmine_sudo plugin
           ansible.builtin.assert:
             that: check_installed_plugin_result.stat.exists
-    - name: Check import task
+    ## カスタマイズ用のディレクトリを無効にしたとき(group_varsでredmine_customize_base_dirにfalse)のテスト
+    - name: Check additional environment file
+      ansible.builtin.slurp:
+        src: /opt/redmine/config/additional_environment.rb
+      register: additional_environment_result
+    - name: Assert additional environment file does not load customize directory
+      ansible.builtin.assert:
+        that: additional_environment_result.content | b64decode is not search("/opt/redmine/custom")
+    - name: Check customize directory and public link
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /opt/redmine/custom
+        - /opt/redmine/public/custom
+      register: customize_path_result
+    - name: Assert customize directory and public link are not created
+      ansible.builtin.assert:
+        that: customize_path_result.results | selectattr('stat.exists') | list | length == 0
+        fail_msg: "Customize directory or public link is created"
+        success_msg: "Customize directory and public link are not created"
+    - name: Check import task in Redmine lib/tasks
       ansible.builtin.stat:
         path: /opt/redmine/lib/tasks/import.rake
       register: import_task_result
-    - name: Assert import task
+    - name: Assert import task in Redmine lib/tasks
       ansible.builtin.assert:
         that: import_task_result.stat.exists
-        fail_msg: "Import task does not exist"
-        success_msg: "Import task exists"
+        fail_msg: "Import task does not exist in lib/tasks"
+        success_msg: "Import task exists in lib/tasks"
+    - name: List import rake tasks
+      ansible.builtin.command:
+        cmd: bundle exec rake -T redmine:import
+        chdir: /opt/redmine
+      environment:
+        RAILS_ENV: production
+      become: true
+      become_user: redmine
+      register: import_rake_tasks_result
+      changed_when: false
+    - name: Assert import rake tasks are loaded from Redmine lib/tasks
+      ansible.builtin.assert:
+        that:
+          - import_rake_tasks_result.stdout is search("rake redmine:import ")
+          - import_rake_tasks_result.stdout is not search("message_customize")
     ## サービスのテスト
     - name: Assert Redmine service
       ansible.builtin.assert:

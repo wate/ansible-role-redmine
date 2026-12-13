@@ -1,5 +1,36 @@
 ---
+- name: Check database server type
+  ansible.builtin.assert:
+    that:
+      - redmine_db_server_type in ['mariadb', 'mysql', 'postgresql']
+    fail_msg: "Set redmine_db_server_type to mariadb, mysql or postgresql (current: '{{ redmine_db_server_type }}')"
+    quiet: true
+- name: Install database dependency packages
+  ansible.builtin.apt:
+    name: "{{ lookup('ansible.builtin.vars', 'redmine_' ~ redmine_db_server_type ~ '_dependency_packages') }}"
 - name: Include database setup task
   ansible.builtin.include_tasks:
-    file: database/{{ redmine_db_cfg[redmine_mode].adapter }}.yml
-  when: redmine_db_cfg[redmine_mode].host | default('localhost') in ['localhost', '127.0.0.1']
+    file: database/{{ redmine_db_server_type }}.yml
+  when: >-
+    redmine_db_local | bool
+    or (redmine_db_server_type in ['mariadb', 'mysql'] and redmine_db_admin_user is defined)
+- name: Create mysql connection setting file
+  community.general.ini_file:
+    path: ~/.my.cnf
+    create: true
+    section: client
+    option: "{{ item.key | replace('_', '-') }}"
+    value: "{{ item.value | string }}"
+    mode: "0640"
+  loop: "{{ redmine_database_setting | dict2items }}"
+  vars:
+    redmine_database_setting:
+      host: "{{ redmine_db_cfg[redmine_mode]['host'] }}"
+      database: "{{ redmine_db_cfg[redmine_mode]['database'] }}"
+      user: "{{ redmine_db_cfg[redmine_mode]['username'] }}"
+      password: "{{ redmine_db_cfg[redmine_mode]['password'] }}"
+      default_character_set: "{{ redmine_db_cfg[redmine_mode]['encoding'] | default('utf8mb4') }}"
+  become: true
+  become_user: "{{ redmine_user }}"
+  when: redmine_db_server_type in ['mariadb', 'mysql']
+  no_log: true

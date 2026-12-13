@@ -1,7 +1,4 @@
 ---
-- name: Install database dependency packages(PostgreSQL)
-  ansible.builtin.apt:
-    name: "{{ redmine_postgresql_dependency_packages }}"
 - name: Setup database
   become: true
   become_user: postgres

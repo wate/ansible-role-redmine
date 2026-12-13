@@ -46,6 +46,8 @@ class ImportTest < Minitest::Test
     yaml.each do |data|
       role = Role.find_by(name: data['name'])
       assert role, "Role '#{data['name']}' not found"
+      assert_equal data['issues_visibility'], role.issues_visibility if data.key?('issues_visibility')
+      assert_equal data['users_visibility'], role.users_visibility if data.key?('users_visibility')
       if data['permissions']
         expected = data['permissions'].map(&:to_sym)
         expected.each do |perm|
@@ -91,6 +93,10 @@ class ImportTest < Minitest::Test
       cf = IssueCustomField.find_by(name: data['name'])
       assert cf, "IssueCustomField '#{data['name']}' not found"
       assert_equal data['field_format'], cf.field_format
+      if data['field_format'] == 'list' && data['possible_values'].is_a?(Array)
+        expected = data['possible_values'].map { |item| (item.is_a?(Hash) ? item['value'] : item).to_s }
+        assert_equal expected, cf.possible_values
+      end
     end
   end
 
@@ -111,6 +117,8 @@ class ImportTest < Minitest::Test
       cf = UserCustomField.find_by(name: data['name'])
       assert cf, "UserCustomField '#{data['name']}' not found"
       assert_equal data['field_format'], cf.field_format
+      assert_equal (data.key?('editable') ? !!data['editable'] : true), cf.editable
+      assert_equal data['visible'], cf.visible if [true, false].include?(data['visible'])
     end
   end
 
@@ -123,6 +131,9 @@ class ImportTest < Minitest::Test
       assert_equal data['mail'], u.mail if data['mail']
       assert_equal data['firstname'], u.firstname if data['firstname']
       assert_equal data['lastname'], u.lastname if data['lastname']
+      if data.key?('warn_on_leaving_unsaved')
+        assert_equal (data['warn_on_leaving_unsaved'] ? '1' : '0'), u.pref.warn_on_leaving_unsaved
+      end
     end
   end
 
@@ -193,12 +204,21 @@ class ImportTest < Minitest::Test
     }.each do |key, checker|
       checker.call(core[key]) if core.key?(key)
     end
-    # Plugin settings: assert presence if provided
-    # (Note: Exact value comparison skipped as plugin settings may have different serialization)
+    # Plugin settings
+    # additionalsの拡張設定で持つプラグインは、設定ごとに値を比べる
+    # それ以外は、Redmine標準の設定があることだけを確かめる(値の形がプラグインごとに違うため)
     plugin = yaml.select { |k, _| k.start_with?('plugin_') }
     plugin.each do |key, value|
-      stored = Setting[key]
-      assert stored, "Plugin setting '#{key}' not found"
+      plugin_id = key.delete_prefix('plugin_')
+      if defined?(Additionals::ExtendedSettings) && Additionals::ExtendedSettings.used_by?(plugin_id)
+        expected = AdditionalsSetting.typed_changes(plugin_id, value.to_h.symbolize_keys)
+        expected.each do |name, v|
+          assert_equal v, AdditionalsSetting.value(plugin_id, name), "Extended setting '#{plugin_id}.#{name}' does not match"
+        end
+      else
+        stored = Setting[key]
+        assert stored, "Plugin setting '#{key}' not found"
+      end
     end
   end
 
@@ -212,6 +232,7 @@ class ImportTest < Minitest::Test
       if data['filters']
         assert q.filters && !q.filters.empty?, "IssueQuery '#{data['name']}' has no filters after import"
       end
+      assert_equal data['description'], q.description if data['description'].present?
     end
   end
 
@@ -226,6 +247,7 @@ class ImportTest < Minitest::Test
         expected_visibility = data['visibility'] ? Query::VISIBILITY_PUBLIC : Query::VISIBILITY_PRIVATE
         assert_equal expected_visibility, q.visibility
       end
+      assert_equal data['description'], q.description if data['description'].present?
     end
   end
 

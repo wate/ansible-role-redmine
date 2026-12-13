@@ -6,11 +6,19 @@
     RAILS_ENV: "{{ redmine_mode }}"
     REDMINE_LANG: "{{ redmine_lang }}"
   block:
+    ## カスタマイズ用のディレクトリを使うならtasks/(config/additional_environment.rbが読み込む)
+    ## 使わないならRedmine本体のlib/tasks/(Redmineが読み込む)へ置く
     - name: Copy redmine setting import task
       ansible.builtin.copy:
         src: import.rake
-        dest: "{{ redmine_root }}/lib/tasks/import.rake"
+        dest: "{{ redmine_import_rake_dir }}/import.rake"
         mode: "0644"
+    ## 無効から有効に切り替えたとき、2つのimport.rakeが両方読まれてタスクが2回動くのを防ぐ
+    - name: Remove redmine setting import task from lib/tasks
+      ansible.builtin.file:
+        path: "{{ redmine_root }}/lib/tasks/import.rake"
+        state: absent
+      when: redmine_customize_enabled | bool
     - name: Create import admin setting files
       ansible.builtin.template:
         src: import_data.yml.j2
@@ -282,19 +290,6 @@
             mode: "0640"
           vars:
             redmine_import_data: "{{ uploaded_attachments | default([]) }}"
-    - name: Create import message customize setting files
-      ansible.builtin.template:
-        src: import_data.yml.j2
-        dest: "{{ redmine_tmp_dir }}/message_customize.yml"
-        mode: "0640"
-      vars:
-        redmine_import_data: "{{ redmine_message_customize | default({}) }}"
-      when: >
-        (generate_secret_token_result is defined and generate_secret_token_result is changed)
-        or
-        redmine_reimport_all | default(false)
-        or
-        redmine_reimport_message_customize | default(false)
     - name: Create import view customize setting files
       ansible.builtin.template:
         src: import_data.yml.j2

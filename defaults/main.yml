@@ -75,6 +75,25 @@ redmine_db_cfg:
     encoding: utf8mb4
 
 ## --------------------
+## データベースのサーバーの種類(mariadb・mysql・postgresql)
+## 既定はadapterから決める(mysql2はmariadb)。MySQLを使うときはmysqlを指定する
+## --------------------
+redmine_db_server_type: "{{ {'mysql2': 'mariadb', 'postgresql': 'postgresql'}.get(redmine_db_cfg[redmine_mode].adapter, '') }}"
+
+## --------------------
+## 別のサーバーのMariaDB・MySQLに、データベースと利用者を作るための管理者の資格情報
+## 指定したときだけ作る。値はAnsible Vaultなどでplaybookの側から渡す
+## 接続先はredmine_db_cfgのhostとport(なければ3306)を使う
+## --------------------
+# redmine_db_admin_user: admin
+# redmine_db_admin_password: admin_password
+
+## --------------------
+## 別のサーバーのMariaDB・MySQLに作る利用者の接続元
+## --------------------
+redmine_db_user_host: "%"
+
+## --------------------
 ## config/configuration.ymlの設定
 ## --------------------
 redmine_cfg:
@@ -1990,73 +2009,6 @@ redmine_attachments: []
   #   filename: dummy.txt
 
 ## --------------------
-## 「message customizeプラグイン」の設定
-## --------------------
-# 置換内容
-# ------------------
-# トラッカー => チケット種別
-# 文書 => ドキュメント
-# ニュース => お知らせ
-# カテゴリ => カテゴリー
-# カスタムクエリ => 検索条件
-# 新しいクエリ => 新しい検索条件
-# アノテート => 注釈
-# ------------------
-# redmine_reimport_message_customize: false
-redmine_message_customize: {}
-  # error_scm_annotate: "エントリが存在しない、もしくは注釈できません。"
-  # error_no_tracker_in_project: 'このプロジェクトにはチケット種別が登録されていません。プロジェクト設定を確認してください。'
-  # error_workflow_copy_source: 'コピー元となるチケット種別またはロールを選択してください'
-  # error_workflow_copy_target: 'コピー先となるチケット種別とロールを選択してください'
-  # error_can_not_delete_tracker: 'このチケット種別は使用中です。削除できません。'
-  # field_tracker: チケット種別
-  # setting_default_projects_tracker_ids: 新規プロジェクトにおいてデフォルトで有効になるチケット種別
-  # permission_view_news: お知らせの閲覧
-  # permission_manage_news: お知らせの管理
-  # permission_comment_news: お知らせへのコメント
-  # permission_view_documents: ドキュメントの閲覧
-  # project_module_news: お知らせ
-  # project_module_documents: ドキュメント
-  # label_document: ドキュメント
-  # label_document_new: 新しいドキュメント
-  # label_document_plural: ドキュメント
-  # label_document_added: ドキュメントの追加
-  # label_tracker: チケット種別
-  # label_tracker_plural: チケット種別
-  # label_tracker_new: 新しいチケット種別
-  # label_news: お知らせ
-  # label_news_new: お知らせを追加
-  # label_news_plural: お知らせ
-  # label_news_latest: 最新お知らせ
-  # label_news_view_all: すべてのお知らせを表示
-  # label_news_added: お知らせの追加
-  # label_news_comment_added: お知らせへのコメント追加
-  # label_query: 検索条件
-  # label_query_plural: 検索条件
-  # label_query_new: 新しい検索条件
-  # label_my_queries: マイ検索条件
-  # label_display_used_statuses_only: このチケット種別で使用中のステータスのみ表示
-  # button_annotate: 注釈
-  # text_workflow_edit: ワークフローを編集するロールとチケット種別を選んでください
-  # text_tracker_no_workflow: このチケット種別にワークフローが定義されていません
-  # text_no_configuration_data: "ロール、チケット種別、チケットのステータス、ワークフローがまだ設定されていません。\nデフォルト設定のロードを強くお勧めします。ロードした後、それを修正することができます。"
-  # default_doc_category_user: ユーザードキュメント
-  # default_doc_category_tech: 技術ドキュメント
-  # enumeration_doc_categories: ドキュメントカテゴリー
-  # description_issue_category_reassign: 新しいカテゴリーを選択してください
-  # error_scm_annotate_big_text_file: テキストファイルサイズの上限を超えているため注釈できません。
-  # permission_add_documents: ドキュメントの追加
-  # permission_edit_documents: ドキュメントの編集
-  # permission_delete_documents: ドキュメントの削除
-  # error_no_tracker_allowed_for_new_issue_in_project: このプロジェクトにはチケットの追加が許可されているチケット種別がありません
-  # label_tracker_all: すべてのチケット種別
-  # text_status_no_workflow: このステータスはどのチケット種別のワークフローでも使われていません
-  # label_trackers_description: チケット種別の説明
-  # label_open_trackers_description: すべてのチケット種別の説明を表示
-  # text_select_apply_tracker: このチケット種別を適用
-  # label_view_previous_annotation: この更新以前の注釈
-
-## --------------------
 ## 「view customizeプラグイン」に登録するデータ
 ## --------------------
 # redmine_reimport_view_customize: false
@@ -2188,26 +2140,109 @@ redmine_sidekiq_service_dependencies: []
 #   - redis-server.service
 
 ## --------------------------
-## カスタマイズ設定用ベースディレクトリ
+## カスタマイズ用のディレクトリ
+## Redmineのルートの下に作り、Redmine本体とプラグインを変えずに本体の設定を上書きします
+## config/additional_environment.rbが、下の5つのフォルダーを読み込みます
+## views/(ビューの差し替え)、locales/(言語ファイル)、assets/(CSS・JS)、hooks/(フック)、tasks/(rakeタスク)
+## 既定は有効(custom)です
+## falseか空文字を指定すると無効になり、ディレクトリを作らず、読み込みも書きません
+## ロールが作るのは、このディレクトリと、locales/・assets/・hooks/・tasks/です
+## assets/は、public/の下に同じ名前のシンボリックリンクを作って配ります
 ## --------------------------
-redmine_customize_base_dir: customize
+redmine_customize_base_dir: custom
 
 ## --------------------------
-## メッセージのカスタマイズ設定格納用ディレクトリ
+## カスタマイズ用のディレクトリへ置くファイル
+##
+## redmine_customize_base_dirがfalseか空文字のときは使いません
+## キーごとに、カスタマイズ用のディレクトリの同じ名前のフォルダーへ置きます
+## locales: 言語ごとの表記。言語ごとにlocales/へ言語ファイルを作り、Redmine本体の言語ファイルの同じキーの表記を上書きします
+## views・assets・hooks・tasks: 置くファイルの一覧。srcのファイルを、そのままdestへ写します(テンプレートとしては展開しません)
+##   src: 置くファイル。ansible.builtin.copyのsrcと同じく、playbookのfiles/からの相対パスか絶対パスで書きます
+##   dest: キーのフォルダーからのパス。省いたときはsrcのファイル名。絶対パスや..を含むパスはエラーで止めます
+##   removed: trueのとき、destのファイルを消します(srcは要りません)
+## locales・views・hooksが変わったときは、Redmineを再起動します。assets・tasksは再起動しません
+## hooks/customize_assets.rbとtasks/import.rakeはロールが置くため、同じ名前のファイルは置かないでください
 ## --------------------------
-redmine_customize_message_dir: "{{ redmine_customize_base_dir }}/config/locales"
-
-## --------------------------
-## メッセージのカスタマイズ設定
-## --------------------------
-redmine_customize_message:
-  ja: {}
-
-## --------------------------
-## ビューファイルのカスタマイズ設定格納用ディレクトリ
-## --------------------------
-redmine_customize_view_path_dir: ""
-# redmine_customize_view_path_dir: "{{ redmine_customize_base_dir }}/views"
+# 置換内容の例
+# ------------------
+# トラッカー => チケット種別
+# 文書 => ドキュメント
+# ニュース => お知らせ
+# カテゴリ => カテゴリー
+# カスタムクエリ => 検索条件
+# 新しいクエリ => 新しい検索条件
+# アノテート => 注釈
+# ------------------
+redmine_customize:
+  locales:
+    ja: {}
+# redmine_customize:
+#   views:
+#     - src: files/redmine/views/issues/_form.html.erb
+#       dest: issues/_form.html.erb
+#     - dest: issues/_old_partial.html.erb
+#       removed: true
+#   assets:
+#     - src: files/redmine/assets/stylesheets/all.css
+#       dest: stylesheets/all.css
+#   hooks:
+#     - src: files/redmine/hooks/my_hook.rb
+#   tasks:
+#     - src: files/redmine/tasks/my_task.rake
+#   locales:
+#     ja:
+#       error_scm_annotate: "エントリが存在しない、もしくは注釈できません。"
+#       error_no_tracker_in_project: 'このプロジェクトにはチケット種別が登録されていません。プロジェクト設定を確認してください。'
+#       error_workflow_copy_source: 'コピー元となるチケット種別またはロールを選択してください'
+#       error_workflow_copy_target: 'コピー先となるチケット種別とロールを選択してください'
+#       error_can_not_delete_tracker: 'このチケット種別は使用中です。削除できません。'
+#       field_tracker: チケット種別
+#       setting_default_projects_tracker_ids: 新規プロジェクトにおいてデフォルトで有効になるチケット種別
+#       permission_view_news: お知らせの閲覧
+#       permission_manage_news: お知らせの管理
+#       permission_comment_news: お知らせへのコメント
+#       permission_view_documents: ドキュメントの閲覧
+#       project_module_news: お知らせ
+#       project_module_documents: ドキュメント
+#       label_document: ドキュメント
+#       label_document_new: 新しいドキュメント
+#       label_document_plural: ドキュメント
+#       label_document_added: ドキュメントの追加
+#       label_tracker: チケット種別
+#       label_tracker_plural: チケット種別
+#       label_tracker_new: 新しいチケット種別
+#       label_news: お知らせ
+#       label_news_new: お知らせを追加
+#       label_news_plural: お知らせ
+#       label_news_latest: 最新お知らせ
+#       label_news_view_all: すべてのお知らせを表示
+#       label_news_added: お知らせの追加
+#       label_news_comment_added: お知らせへのコメント追加
+#       label_query: 検索条件
+#       label_query_plural: 検索条件
+#       label_query_new: 新しい検索条件
+#       label_my_queries: マイ検索条件
+#       label_display_used_statuses_only: このチケット種別で使用中のステータスのみ表示
+#       button_annotate: 注釈
+#       text_workflow_edit: ワークフローを編集するロールとチケット種別を選んでください
+#       text_tracker_no_workflow: このチケット種別にワークフローが定義されていません
+#       text_no_configuration_data: "ロール、チケット種別、チケットのステータス、ワークフローがまだ設定されていません。\nデフォルト設定のロードを強くお勧めします。ロードした後、それを修正することができます。"
+#       default_doc_category_user: ユーザードキュメント
+#       default_doc_category_tech: 技術ドキュメント
+#       enumeration_doc_categories: ドキュメントカテゴリー
+#       description_issue_category_reassign: 新しいカテゴリーを選択してください
+#       error_scm_annotate_big_text_file: テキストファイルサイズの上限を超えているため注釈できません。
+#       permission_add_documents: ドキュメントの追加
+#       permission_edit_documents: ドキュメントの編集
+#       permission_delete_documents: ドキュメントの削除
+#       error_no_tracker_allowed_for_new_issue_in_project: このプロジェクトにはチケットの追加が許可されているチケット種別がありません
+#       label_tracker_all: すべてのチケット種別
+#       text_status_no_workflow: このステータスはどのチケット種別のワークフローでも使われていません
+#       label_trackers_description: チケット種別の説明
+#       label_open_trackers_description: すべてのチケット種別の説明を表示
+#       text_select_apply_tracker: このチケット種別を適用
+#       label_view_previous_annotation: この更新以前の注釈
 
 ## --------------------
 ## Redmineのバックアップデータのリストア

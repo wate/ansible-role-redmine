@@ -1,0 +1,59 @@
+---
+## defaultsのredmine_customizeの、views・assets・hooks・tasksのファイルを置く・消す
+## テンプレートとしては展開せず、そのまま写す
+## destがキーのフォルダーの外を指すとき(絶対パス・..を含む)は止める
+- name: Check customize file destinations
+  ansible.builtin.assert:
+    that:
+      - redmine_customize_file_dest is not abs
+      - "'..' not in redmine_customize_file_dest.split('/')"
+    fail_msg: "redmine_customize.{{ item.0.kind }}のdestは、{{ item.0.kind }}/の中を指してください: {{ redmine_customize_file_dest }}"
+    quiet: true
+  vars:
+    redmine_customize_file_dest: "{{ item.1.dest if item.1.dest is defined else item.1.src | basename }}"
+  loop: "{{ redmine_customize_file_groups | subelements('files') }}"
+  loop_control:
+    label: "{{ item.0.kind }}/{{ redmine_customize_file_dest }}"
+- name: Create customize file directories
+  ansible.builtin.file:
+    path: "{{ (item.0.dir ~ '/' ~ redmine_customize_file_dest) | dirname }}"
+    state: directory
+    mode: "0755"
+  vars:
+    redmine_customize_file_dest: "{{ item.1.dest if item.1.dest is defined else item.1.src | basename }}"
+  loop: "{{ redmine_customize_file_groups | subelements('files') }}"
+  loop_control:
+    label: "{{ item.0.kind }}/{{ redmine_customize_file_dest }}"
+  when: not (item.1.removed | default(false) | bool)
+- name: Copy customize files
+  ansible.builtin.copy:
+    src: "{{ item.1.src }}"
+    dest: "{{ item.0.dir }}/{{ redmine_customize_file_dest }}"
+    mode: "0644"
+  vars:
+    redmine_customize_file_dest: "{{ item.1.dest if item.1.dest is defined else item.1.src | basename }}"
+  loop: "{{ redmine_customize_file_groups | subelements('files') }}"
+  loop_control:
+    label: "{{ item.0.kind }}/{{ redmine_customize_file_dest }}"
+  when: not (item.1.removed | default(false) | bool)
+  register: redmine_customize_copy_result
+- name: Remove customize files
+  ansible.builtin.file:
+    path: "{{ item.0.dir }}/{{ redmine_customize_file_dest }}"
+    state: absent
+  vars:
+    redmine_customize_file_dest: "{{ item.1.dest if item.1.dest is defined else item.1.src | basename }}"
+  loop: "{{ redmine_customize_file_groups | subelements('files') }}"
+  loop_control:
+    label: "{{ item.0.kind }}/{{ redmine_customize_file_dest }}"
+  when: item.1.removed | default(false) | bool
+  register: redmine_customize_remove_result
+## ビューとフックは、再起動しないと読み込まれない。置いた・消したファイルにあれば、Redmineを再起動する
+- name: Request Redmine restart for changed customize files
+  ansible.builtin.debug:
+    msg: Customize files that need a restart have changed
+  changed_when: true
+  notify: restart redmine
+  when: >-
+    (redmine_customize_copy_result.results + redmine_customize_remove_result.results)
+    | selectattr('changed') | map(attribute='item.0.restart') | select | list | length > 0

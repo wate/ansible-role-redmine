@@ -50,12 +50,10 @@
         dest: "{{ redmine_root }}/config/configuration.yml"
         mode: "0644"
       notify: restart redmine
+    ## カスタマイズ用のディレクトリの仕組み(有効なときだけ)と、redmine_additional_environmentの値を書く
     - name: Create/update additional environment file
-      ansible.builtin.blockinfile:
-        path: "{{ redmine_root }}/config/additional_environment.rb"
-        marker: "# {mark} additional_environment ANSIBLE MANAGED BLOCK"
-        content: |
-          {{ redmine_additional_environment }}
+      ansible.builtin.template:
+        src: additional_environment.rb.j2
+        dest: "{{ redmine_root }}/config/additional_environment.rb"
         mode: "0644"
-        create: true
       notify: restart redmine

@@ -12,24 +12,33 @@ redmine_db_cfg:
   production:
     adapter: mysql2
     database: redmine
-    host: localhost
+    host: "{{ ansible_facts.default_ipv4.address }}"
     username: redmine
     password: redmine_password
     encoding: utf8mb4
   development:
     adapter: mysql2
     database: redmine_dev
-    host: localhost
+    host: "{{ ansible_facts.default_ipv4.address }}"
     username: redmine_dev_user
     password: redmine_dev_password
     encoding: utf8mb4
   test:
     adapter: mysql2
     database: redmine_test
-    host: localhost
+    host: "{{ ansible_facts.default_ipv4.address }}"
     username: redmine_test_user
     password: redmine_test_password
     encoding: utf8mb4
+
+## --------------------
+## 別のサーバーのデータベースに見立てて、管理者の資格情報で作る道筋を試す
+## 接続先は仮想マシン自身のIPアドレス。値はテスト用
+## --------------------
+redmine_db_admin_user: molecule_admin
+redmine_db_admin_password: molecule_admin_password
+mariadb_mysqld_cfg:
+  bind_address: 0.0.0.0
 
 ## --------------------
 ## Pumaの追加設定

@@ -1,0 +1,20 @@
+---
+## assets/は、public/の下のシンボリックリンクから配る
+## 画面への読み込みは、hooks/customize_assets.rbのフックリスナーが行う
+- name: Create customize assets directory
+  ansible.builtin.file:
+    path: "{{ redmine_customize_assets_dir }}"
+    state: directory
+    mode: "0755"
+- name: Create customize assets public link
+  ansible.builtin.file:
+    src: "{{ redmine_customize_assets_dir }}"
+    dest: "{{ redmine_root }}/public/{{ redmine_customize_base_dir }}"
+    state: link
+## フックリスナーは起動時に読み込むため、書き換えたらRedmineを再起動する
+- name: Copy customize assets hook listener
+  ansible.builtin.copy:
+    src: customize/hooks/customize_assets.rb
+    dest: "{{ redmine_customize_hooks_dir }}/customize_assets.rb"
+    mode: "0644"
+  notify: restart redmine
