@@ -290,19 +290,6 @@
             mode: "0640"
           vars:
             redmine_import_data: "{{ uploaded_attachments | default([]) }}"
-    - name: Create import view customize setting files
-      ansible.builtin.template:
-        src: import_data.yml.j2
-        dest: "{{ redmine_tmp_dir }}/view_customize.yml"
-        mode: "0640"
-      vars:
-        redmine_import_data: "{{ redmine_view_customize | default([]) }}"
-      when: >
-        (generate_secret_token_result is defined and generate_secret_token_result is changed)
-        or
-        redmine_reimport_all | default(false)
-        or
-        redmine_reimport_view_customize | default(false)
     - name: Create import issue templates setting files
       ansible.builtin.template:
         src: import_data.yml.j2

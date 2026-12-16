@@ -157,6 +157,7 @@
         that:
           - import_rake_tasks_result.stdout is search("rake redmine:import ")
           - import_rake_tasks_result.stdout is not search("message_customize")
+          - import_rake_tasks_result.stdout is not search("view_customize")
     ## サービスのテスト
     - name: Assert Redmine service
       ansible.builtin.assert:

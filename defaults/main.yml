@@ -2009,18 +2009,6 @@ redmine_attachments: []
   #   filename: dummy.txt
 
 ## --------------------
-## 「view customizeプラグイン」に登録するデータ
-## --------------------
-# redmine_reimport_view_customize: false
-redmine_view_customize: []
-  # - name: リセット用CSS
-  #   code: <link rel="stylesheet" href="https://matcha.mizu.sh/matcha.css">
-  #   path_pattern: ".*"
-  #   insertion_position: html_head
-  #   customize_type: html
-  #   is_enabled: false
-
-## --------------------
 ## 「グローバルチケットテンプレート」に登録するデータ
 ## --------------------
 # redmine_reimport_issue_template: false

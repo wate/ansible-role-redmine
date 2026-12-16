@@ -734,7 +734,6 @@ namespace :redmine do
     desc 'プラグインの登録データをインポートします'
     task :plugin => :environment do
       %w[
-        view_customize
         issue_template
         note_template
       ].each do |task|
@@ -742,33 +741,6 @@ namespace :redmine do
       end
     end
     namespace :plugin do
-      desc 'view_customizeのデータをインポートします'
-      task :view_customize => :environment do
-        if Redmine::Plugin.installed? :view_customize
-          import_with_data_file('view_customize.yml', 'view_customize settings') do |settings|
-            settings.each do |data|
-              # 変数のnameはコメント(comments)に入れ、取り込み直しではコメントで探す
-              comments = data['comments'] || data['name']
-              view_customize = if data['id'].present?
-                ViewCustomize.find_or_initialize_by(id: data['id'])
-              elsif comments.present?
-                ViewCustomize.find_or_initialize_by(comments: comments)
-              else
-                ViewCustomize.new
-              end
-              view_customize.comments = comments if comments.present?
-              view_customize.code = data['code']
-              view_customize.path_pattern = data['path_pattern'] if data.key?('path_pattern')
-              view_customize.project_pattern = data['project_pattern'] if data.key?('project_pattern')
-              view_customize.insertion_position = data['insertion_position'] if data.key?('insertion_position')
-              view_customize.customize_type = data['customize_type'] if data.key?('customize_type')
-              view_customize.is_enabled = to_bool(data['is_enabled']) ? 1 : 0 if data.key?('is_enabled')
-              view_customize.save!
-              puts "* #{view_customize.comments}"
-            end
-          end
-        end
-      end
       desc 'グローバルチケットテンプレートのデータをインポートします'
       task :issue_template => :environment do
         if Redmine::Plugin.installed? :redmine_issue_templates

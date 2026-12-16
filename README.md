@@ -172,10 +172,6 @@ Redmineの設定
 
 「添付ファイル」の設定
 
-#### `redmine_view_customize`
-
-「view customizeプラグイン」に登録するデータ
-
 #### `redmine_issue_templates`
 
 「グローバルチケットテンプレート」に登録するデータ
